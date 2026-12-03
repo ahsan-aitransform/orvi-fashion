@@ -1,8 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Cormorant_Garamond, Montserrat } from "next/font/google";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
-import { CartSheet } from "@/components/layout/cart-sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "@/components/providers";
 import { site } from "@/lib/site";
@@ -94,12 +91,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd).replace(/</g, "\\u003c") }}
         />
         <Providers>
-          <Navbar />
-          <main id="main" className="flex-1">
-            {children}
-          </main>
-          <Footer />
-          <CartSheet />
+          {children}
           <Toaster position="top-center" />
         </Providers>
       </body>

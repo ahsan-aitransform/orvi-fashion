@@ -61,15 +61,23 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
   const imgRef = useRef<HTMLAnchorElement>(null);
   const add = useCart((s) => s.add);
 
-  function quickAdd(size: number) {
+  // Quick add uses the default (first) colour.
+  const defaultColor = product.colors[0]?.name;
+  const variantFor = (size: string) =>
+    product.variants.find((v) => v.size === size && v.color === defaultColor && v.stock > 0);
+
+  function quickAdd(size: string) {
+    const variant = variantFor(size);
+    if (!variant) return;
     add({
+      variantId: variant.id,
       productId: product.id,
       slug: product.slug,
       name: product.name,
       image: product.images[0],
       price: product.price,
       size,
-      color: product.colors[0].name,
+      color: variant.color,
     });
     flyToCart(imgRef.current);
     toast.success("Added to your bag", { description: `${product.name} · EU ${size}` });
@@ -122,7 +130,7 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
             />
             {/* second angle crossfades in on hover */}
             <Image
-              src={product.images[1]}
+              src={product.images[1] ?? product.images[0]}
               alt=""
               fill
               sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
@@ -135,17 +143,21 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
           <div className="absolute inset-x-3 bottom-3 z-20 hidden translate-y-3 rounded-2xl bg-background/90 p-3 opacity-0 shadow-soft backdrop-blur transition-all duration-300 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 [@media(hover:hover)]:block">
             <p className="eyebrow mb-2 text-center text-[0.6rem] text-muted-foreground">Quick add · EU size</p>
             <div className="flex flex-wrap justify-center gap-1">
-              {product.sizes.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => quickAdd(s)}
-                  aria-label={`Add ${product.name}, size ${s}, to bag`}
-                  className="h-7 min-w-8 rounded-full border px-1.5 text-xs font-medium transition-colors hover:border-navy hover:bg-navy hover:text-ivory dark:hover:border-gold dark:hover:bg-gold dark:hover:text-navy"
-                >
-                  {s}
-                </button>
-              ))}
+              {product.sizes.map((s) => {
+                const soldOut = !variantFor(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={soldOut}
+                    onClick={() => quickAdd(s)}
+                    aria-label={soldOut ? `Size ${s} sold out` : `Add ${product.name}, size ${s}, to bag`}
+                    className="h-7 min-w-8 rounded-full border px-1.5 text-xs font-medium transition-colors enabled:hover:border-navy enabled:hover:bg-navy enabled:hover:text-ivory disabled:text-muted-foreground/50 disabled:line-through dark:enabled:hover:border-gold dark:enabled:hover:bg-gold dark:enabled:hover:text-navy"
+                  >
+                    {s}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -161,11 +173,13 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
           </h3>
           <div className="mt-auto flex items-end justify-between gap-2 pt-2">
             <Price product={product} />
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Star className="size-3.5 fill-gold text-gold" aria-hidden />
-              {product.rating.toFixed(1)}
-              <span className="sr-only"> out of 5 stars</span>
-            </span>
+            {product.reviewCount > 0 && (
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Star className="size-3.5 fill-gold text-gold" aria-hidden />
+                {product.rating.toFixed(1)}
+                <span className="sr-only"> out of 5 stars</span>
+              </span>
+            )}
           </div>
         </div>
         <WishlistButton productId={product.id} name={product.name} className="absolute top-3 right-3 z-20" />

@@ -5,18 +5,19 @@ import { ShoppingBag } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { CartLine } from "@/components/product/cart-line";
-import { cartTotals, useCart } from "@/lib/store";
+import { cartCount, cartSubtotal, useCart } from "@/lib/store";
 import { formatPrice } from "@/lib/format";
-import { site } from "@/lib/site";
+import { useStoreSettings } from "@/components/store-settings";
 import { useHydrated } from "@/hooks/use-hydrated";
 
 /** Slide-over cart drawer, opened from the navbar or after adding to cart. */
 export function CartSheet() {
   const hydrated = useHydrated();
-  const { items, promoCode, isOpen, setOpen } = useCart();
+  const { items, isOpen, setOpen } = useCart();
+  const { freeDeliveryThreshold } = useStoreSettings();
   const list = hydrated ? items : [];
-  const t = cartTotals(list, promoCode, site.freeShippingThreshold, site.shippingFee);
-  const remaining = Math.max(0, site.freeShippingThreshold - (t.subtotal - t.discount));
+  const t = { count: cartCount(list), subtotal: cartSubtotal(list) };
+  const remaining = Math.max(0, freeDeliveryThreshold - t.subtotal);
   const close = () => setOpen(false);
 
   return (
@@ -50,7 +51,7 @@ export function CartSheet() {
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background">
                     <div
                       className="h-full origin-left rounded-full bg-gold transition-transform duration-500"
-                      style={{ transform: `scaleX(${1 - remaining / site.freeShippingThreshold})` }}
+                      style={{ transform: `scaleX(${1 - remaining / freeDeliveryThreshold})` }}
                     />
                   </div>
                 </div>
@@ -66,9 +67,9 @@ export function CartSheet() {
             <SheetFooter className="gap-3 border-t bg-card/60 px-6 py-5">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span className="text-base font-semibold tabular-nums">{formatPrice(t.subtotal - t.discount)}</span>
+                <span className="text-base font-semibold tabular-nums">{formatPrice(t.subtotal)}</span>
               </div>
-              <p className="text-xs text-muted-foreground">Shipping and promo codes are calculated at checkout.</p>
+              <p className="text-xs text-muted-foreground">Delivery and coupon codes are calculated at checkout.</p>
               <div className="grid grid-cols-2 gap-3">
                 <Button asChild variant="outline" className="h-11 rounded-full tracking-[0.15em] uppercase">
                   <Link href="/cart" onNavigate={close}>

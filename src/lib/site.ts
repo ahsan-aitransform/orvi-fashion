@@ -27,8 +27,6 @@ export const site = {
     facebook: "https://www.facebook.com/orvifashionofficial",
     tiktok: "https://www.tiktok.com/@orvifashionofficial",
   },
-  freeShippingThreshold: 5000,
-  shippingFee: 250,
 } as const;
 
 export const mainNav = [

@@ -1,7 +1,7 @@
 import { Hero } from "@/components/sections/hero";
 import { Categories } from "@/components/sections/categories";
 import { PromoBanners } from "@/components/sections/promo-banners";
-import { ProductShowcase } from "@/components/sections/product-showcase";
+import { ProductShowcaseSection } from "@/components/sections/product-showcase-section";
 import { FeaturedCollection } from "@/components/sections/featured-collection";
 import { WhyOrvi } from "@/components/sections/why-orvi";
 import { Reviews } from "@/components/sections/reviews";
@@ -14,7 +14,7 @@ export default function HomePage() {
       <Hero />
       <Categories />
       <PromoBanners />
-      <ProductShowcase />
+      <ProductShowcaseSection />
       <FeaturedCollection />
       <WhyOrvi />
       <Reviews />

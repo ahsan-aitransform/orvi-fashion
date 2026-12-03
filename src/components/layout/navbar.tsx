@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Heart, Menu, Search, ShoppingBag } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, UserRound } from "lucide-react";
 import { LogoLockup } from "@/components/brand/logo";
 import { InstagramIcon, FacebookIcon, TikTokIcon } from "@/components/brand/icons";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -60,6 +60,10 @@ export function Navbar() {
             <Heart className="size-5" />
             {hydrated && wishCount > 0 && <Badge>{wishCount}</Badge>}
           </Link>
+          {/* Signed-out visitors are sent to /login by proxy.ts, then back here. */}
+          <Link href="/account" prefetch={false} aria-label="My account" className={cn(iconBtn, "hidden sm:grid")}>
+            <UserRound className="size-5" />
+          </Link>
           <ThemeToggle className="hidden text-ivory hover:text-gold lg:grid" />
           <button
             type="button"
@@ -98,6 +102,14 @@ export function Navbar() {
                     className="flex items-center gap-3 hover:text-gold"
                   >
                     <Heart className="size-4" /> Wishlist
+                  </Link>
+                  <Link
+                    href="/account"
+                    prefetch={false}
+                    onNavigate={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 hover:text-gold"
+                  >
+                    <UserRound className="size-4" /> My account
                   </Link>
                   <Link href="/about" onNavigate={() => setMenuOpen(false)} className="hover:text-gold">
                     Our Story

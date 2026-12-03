@@ -2,107 +2,96 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useLayoutEffect, useState } from "react";
 import { Controller, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, motion } from "motion/react";
-import { Banknote, Check, CreditCard, Lock, ShoppingBag } from "lucide-react";
+import { toast } from "sonner";
+import { Banknote, Check, Landmark, Loader2, ShoppingBag, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { OrderSummary } from "@/components/product/order-summary";
 import { EmptyState } from "./empty-state";
-import { cartTotals, useCart } from "@/lib/store";
+import { useCart } from "@/lib/store";
 import { formatPrice } from "@/lib/format";
-import { site } from "@/lib/site";
+import { formatPkPhone } from "@/lib/phone";
+import { PAYMENT_LABEL, PROVINCES } from "@/lib/orders";
+import { paymentMethodSchema, shippingSchema } from "@/lib/validation/checkout";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useCartQuote } from "@/hooks/use-cart-quote";
+import { placeOrder } from "@/server/actions/checkout";
+import type { SavedAddress } from "@/server/queries/addresses";
 
-// UI-only checkout: validation is real, payment is not processed.
-const schema = z
-  .object({
-    fullName: z.string().trim().min(2, "Please enter your full name."),
-    email: z.email("Please enter a valid email."),
-    phone: z
-      .string()
-      .trim()
-      .regex(/^(\+92|0)3\d{2}[\s-]?\d{7}$/, "Use a Pakistani mobile number, e.g. 0300 1234567."),
-    address: z.string().trim().min(6, "Please enter your street address."),
-    city: z.string().trim().min(2, "Please enter your city."),
-    postalCode: z
-      .string()
-      .trim()
-      .regex(/^\d{5}$/, "Postal code is 5 digits.")
-      .or(z.literal("")),
-    method: z.enum(["cod", "card"]),
-    cardName: z.string().trim(),
-    cardNumber: z.string().transform((n) => n.replace(/\s/g, "")),
-    expiry: z.string().trim(),
-    cvc: z.string().trim(),
-  })
-  .superRefine((v, ctx) => {
-    if (v.method !== "card") return;
-    if (v.cardName.length < 2) ctx.addIssue({ code: "custom", path: ["cardName"], message: "Name as shown on card." });
-    if (!/^\d{16}$/.test(v.cardNumber))
-      ctx.addIssue({ code: "custom", path: ["cardNumber"], message: "Card number is 16 digits." });
-    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(v.expiry))
-      ctx.addIssue({ code: "custom", path: ["expiry"], message: "Use MM/YY." });
-    if (!/^\d{3,4}$/.test(v.cvc)) ctx.addIssue({ code: "custom", path: ["cvc"], message: "3 or 4 digits." });
-  });
-
+// Same rules as the server (placeOrder re-validates everything).
+const schema = shippingSchema.extend({ paymentMethod: paymentMethodSchema, saveAddress: z.boolean() });
 type FormValues = z.input<typeof schema>;
-
-/** Demo order reference (generated in the submit handler, never during render). */
-const newOrderNumber = () => `ORV-${Date.now().toString().slice(-6)}`;
+type FormOutput = z.output<typeof schema>;
 
 const steps: { title: string; fields: FieldPath<FormValues>[] }[] = [
-  { title: "Shipping", fields: ["fullName", "email", "phone", "address", "city", "postalCode"] },
-  { title: "Payment", fields: ["method", "cardName", "cardNumber", "expiry", "cvc"] },
+  { title: "Shipping", fields: ["fullName", "phone", "email", "address", "city", "province", "postalCode", "note"] },
+  { title: "Payment", fields: ["paymentMethod"] },
   { title: "Review", fields: [] },
 ];
 
-export function CheckoutForm() {
+const fromAddress = (a: SavedAddress) => ({
+  fullName: a.fullName,
+  phone: formatPkPhone(a.phone),
+  address: a.address,
+  city: a.city,
+  province: (a.province ?? "") as FormValues["province"],
+  postalCode: a.postalCode ?? "",
+});
+
+export type CheckoutAccount = { name: string; email: string; phone: string | null } | null;
+
+export function CheckoutForm({ account, addresses }: { account: CheckoutAccount; addresses: SavedAddress[] }) {
   const hydrated = useHydrated();
+  const router = useRouter();
   const items = useCart((s) => s.items);
-  const promoCode = useCart((s) => s.promoCode);
-  const clear = useCart((s) => s.clear);
+  const couponCode = useCart((s) => s.couponCode);
+  const { quote, stale, refresh } = useCartQuote(items, couponCode);
   const [step, setStep] = useState(0);
-  const [orderNo, setOrderNo] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
   const uid = useId();
 
-  // Each visit is a fresh checkout: reset the confirmation when the page is hidden by navigation.
+  // Each visit is a fresh checkout: reset when the page is hidden by navigation.
   useLayoutEffect(
     () => () => {
-      setOrderNo(null);
+      setPlacing(false);
       setStep(0);
     },
     [],
   );
 
-  const form = useForm<FormValues>({
+  const preferred = addresses.find((a) => a.isDefault) ?? addresses[0];
+  const form = useForm<FormValues, unknown, FormOutput>({
     resolver: zodResolver(schema),
     mode: "onTouched",
     defaultValues: {
-      fullName: "",
-      email: "",
-      phone: "",
-      address: "",
-      city: "Multan",
-      postalCode: "",
-      method: "cod",
-      cardName: "",
-      cardNumber: "",
-      expiry: "",
-      cvc: "",
+      fullName: preferred?.fullName ?? account?.name ?? "",
+      phone: preferred ? formatPkPhone(preferred.phone) : account?.phone ? formatPkPhone(account.phone) : "",
+      email: account?.email ?? "",
+      address: preferred?.address ?? "",
+      city: preferred?.city ?? "",
+      province: (preferred?.province ?? "") as FormValues["province"],
+      postalCode: preferred?.postalCode ?? "",
+      note: "",
+      paymentMethod: "cod",
+      saveAddress: !!account && addresses.length === 0,
     },
   });
-  const { register, handleSubmit, trigger, control, formState } = form;
+  const { register, handleSubmit, trigger, control, formState, reset, getValues } = form;
   const { errors } = formState;
   const v = useWatch({ control });
-  const method = v.method;
 
   async function next() {
     const ok = await trigger(steps[step].fields, { shouldFocus: true });
@@ -112,33 +101,39 @@ export function CheckoutForm() {
     }
   }
 
-  const onSubmit = handleSubmit(() => {
-    setOrderNo(newOrderNumber());
-    clear();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const blocked = !quote || stale || quote.lines.some((l) => l.problem) || !!quote.couponError;
+
+  const onSubmit = handleSubmit(async () => {
+    if (!quote || blocked) return;
+    const raw = getValues();
+    const { paymentMethod, saveAddress, ...shipping } = raw;
+    setPlacing(true);
+    const r = await placeOrder({
+      lines: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      couponCode,
+      shipping,
+      paymentMethod: paymentMethod as "cod" | "bank_transfer",
+      saveAddress: !!account && saveAddress,
+      expectedTotal: quote.total,
+    });
+    if (!r.ok) {
+      setPlacing(false);
+      toast.error(r.error);
+      refresh();
+      return;
+    }
+    // The server already emptied the saved cart; forget this device's copy without another call.
+    useCart.setState({ items: [], couponCode: null });
+    router.push(r.data.href);
   });
 
   if (!hydrated) return <Skeleton className="h-[32rem] rounded-[2rem] bg-card" />;
 
-  if (orderNo) {
+  if (placing && items.length === 0) {
     return (
-      <div className="mx-auto flex max-w-xl flex-col items-center py-12 text-center">
-        <motion.div
-          initial={{ scale: 0.6, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 200, damping: 16 }}
-          className="grid size-20 place-items-center rounded-full bg-gold text-navy shadow-gold"
-        >
-          <Check className="size-9" aria-hidden />
-        </motion.div>
-        <h2 className="display-md mt-8">Thank You</h2>
-        <p className="subhead mt-3 text-muted-foreground">Your order {orderNo} has been placed.</p>
-        <p className="mt-4 text-sm text-muted-foreground">
-          This is a demo checkout. No payment was taken and no order was sent.
-        </p>
-        <Button asChild className="mt-8 h-12 rounded-full px-8 tracking-[0.18em] uppercase">
-          <Link href="/shop">Continue shopping</Link>
-        </Button>
+      <div className="flex flex-col items-center gap-4 py-24 text-center" role="status">
+        <Loader2 className="size-8 animate-spin text-gold-text" aria-hidden />
+        <p className="subhead">Opening your order…</p>
       </div>
     );
   }
@@ -147,7 +142,6 @@ export function CheckoutForm() {
     return <EmptyState icon={ShoppingBag} title="Nothing to check out" text="Add a pair or two to your bag first." />;
   }
 
-  const t = cartTotals(items, promoCode, site.freeShippingThreshold, site.shippingFee);
   const field = (name: FieldPath<FormValues>) => ({
     id: `${uid}-${name}`,
     "aria-invalid": !!errors[name as keyof typeof errors],
@@ -160,6 +154,8 @@ export function CheckoutForm() {
       </p>
     ) : null;
   const inputCls = "h-12 rounded-xl bg-background";
+  const optional = <span className="font-normal text-muted-foreground">(optional)</span>;
+  const problemLine = quote?.lines.find((l) => l.problem);
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_24rem] lg:gap-14">
@@ -206,6 +202,34 @@ export function CheckoutForm() {
               {step === 0 && (
                 <fieldset className="grid gap-5 sm:grid-cols-2">
                   <legend className="mb-6 font-display text-2xl">Shipping details</legend>
+                  {addresses.length > 0 && (
+                    <div className="sm:col-span-2">
+                      <p className="eyebrow mb-3 text-muted-foreground">Saved addresses</p>
+                      <div className="flex flex-wrap gap-2">
+                        {addresses.map((a) => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            onClick={() =>
+                              reset(
+                                { ...getValues(), ...fromAddress(a), saveAddress: false },
+                                { keepDefaultValues: true },
+                              )
+                            }
+                            className={cn(
+                              "rounded-2xl border bg-background px-4 py-3 text-left text-sm transition-colors hover:border-gold",
+                              v.address === a.address && v.city === a.city && "border-primary shadow-soft",
+                            )}
+                          >
+                            <span className="block font-medium">{a.label}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {a.address}, {a.city}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="sm:col-span-2">
                     <Label htmlFor={`${uid}-fullName`}>Full name</Label>
                     <Input
@@ -215,17 +239,6 @@ export function CheckoutForm() {
                       className={cn(inputCls, "mt-2")}
                     />
                     {err("fullName")}
-                  </div>
-                  <div>
-                    <Label htmlFor={`${uid}-email`}>Email</Label>
-                    <Input
-                      {...register("email")}
-                      {...field("email")}
-                      type="email"
-                      autoComplete="email"
-                      className={cn(inputCls, "mt-2")}
-                    />
-                    {err("email")}
                   </div>
                   <div>
                     <Label htmlFor={`${uid}-phone`}>Mobile number</Label>
@@ -239,12 +252,25 @@ export function CheckoutForm() {
                     />
                     {err("phone")}
                   </div>
+                  <div>
+                    <Label htmlFor={`${uid}-email`}>Email {optional}</Label>
+                    <Input
+                      {...register("email")}
+                      {...field("email")}
+                      type="email"
+                      autoComplete="email"
+                      placeholder="For your order confirmation"
+                      className={cn(inputCls, "mt-2")}
+                    />
+                    {err("email")}
+                  </div>
                   <div className="sm:col-span-2">
-                    <Label htmlFor={`${uid}-address`}>Street address</Label>
+                    <Label htmlFor={`${uid}-address`}>Address</Label>
                     <Input
                       {...register("address")}
                       {...field("address")}
                       autoComplete="street-address"
+                      placeholder="House, street, area / sector"
                       className={cn(inputCls, "mt-2")}
                     />
                     {err("address")}
@@ -260,9 +286,33 @@ export function CheckoutForm() {
                     {err("city")}
                   </div>
                   <div>
-                    <Label htmlFor={`${uid}-postalCode`}>
-                      Postal code <span className="font-normal text-muted-foreground">(optional)</span>
-                    </Label>
+                    <Label htmlFor={`${uid}-province`}>Province</Label>
+                    <Controller
+                      control={control}
+                      name="province"
+                      render={({ field: f }) => (
+                        <Select value={f.value || undefined} onValueChange={f.onChange}>
+                          <SelectTrigger
+                            {...field("province")}
+                            onBlur={f.onBlur}
+                            className={cn(inputCls, "mt-2 w-full")}
+                          >
+                            <SelectValue placeholder="Choose province" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {PROVINCES.map((p) => (
+                              <SelectItem key={p} value={p}>
+                                {p}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {err("province")}
+                  </div>
+                  <div>
+                    <Label htmlFor={`${uid}-postalCode`}>Postal code {optional}</Label>
                     <Input
                       {...register("postalCode")}
                       {...field("postalCode")}
@@ -272,6 +322,29 @@ export function CheckoutForm() {
                     />
                     {err("postalCode")}
                   </div>
+                  <div className="sm:col-span-2">
+                    <Label htmlFor={`${uid}-note`}>Delivery note {optional}</Label>
+                    <Textarea
+                      {...register("note")}
+                      {...field("note")}
+                      rows={2}
+                      placeholder="Landmark, best time to call…"
+                      className="mt-2 rounded-xl bg-background"
+                    />
+                    {err("note")}
+                  </div>
+                  {account && (
+                    <Controller
+                      control={control}
+                      name="saveAddress"
+                      render={({ field: f }) => (
+                        <Label className="flex cursor-pointer items-center gap-3 text-sm font-normal sm:col-span-2">
+                          <Checkbox checked={f.value} onCheckedChange={(c) => f.onChange(c === true)} />
+                          Save this address to my account
+                        </Label>
+                      )}
+                    />
+                  )}
                 </fieldset>
               )}
 
@@ -280,7 +353,7 @@ export function CheckoutForm() {
                   <legend className="mb-6 font-display text-2xl">Payment</legend>
                   <Controller
                     control={control}
-                    name="method"
+                    name="paymentMethod"
                     render={({ field: f }) => (
                       <RadioGroup
                         value={f.value}
@@ -289,81 +362,39 @@ export function CheckoutForm() {
                         aria-label="Payment method"
                       >
                         {[
-                          { value: "cod", label: "Cash on delivery", icon: Banknote },
-                          { value: "card", label: "Credit / debit card", icon: CreditCard },
+                          { value: "cod", label: PAYMENT_LABEL.cod, icon: Banknote },
+                          { value: "bank_transfer", label: PAYMENT_LABEL.bank_transfer, icon: Landmark },
+                          { value: "jazzcash", label: PAYMENT_LABEL.jazzcash, icon: Smartphone, soon: true },
+                          { value: "easypaisa", label: PAYMENT_LABEL.easypaisa, icon: Smartphone, soon: true },
                         ].map((o) => (
                           <Label
                             key={o.value}
                             htmlFor={`${uid}-m-${o.value}`}
                             className={cn(
-                              "flex cursor-pointer items-center gap-3 rounded-2xl border bg-background p-5 transition-colors",
+                              "flex items-center gap-3 rounded-2xl border bg-background p-5 transition-colors",
+                              o.soon ? "cursor-not-allowed opacity-60" : "cursor-pointer",
                               f.value === o.value && "border-primary shadow-soft",
                             )}
                           >
-                            <RadioGroupItem id={`${uid}-m-${o.value}`} value={o.value} />
+                            <RadioGroupItem id={`${uid}-m-${o.value}`} value={o.value} disabled={o.soon} />
                             <o.icon className="size-5 text-gold-text" aria-hidden />
-                            {o.label}
+                            <span className="flex-1">{o.label}</span>
+                            {o.soon && (
+                              <span className="rounded-full bg-muted px-2.5 py-0.5 text-[0.65rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                                Coming soon
+                              </span>
+                            )}
                           </Label>
                         ))}
                       </RadioGroup>
                     )}
                   />
-                  {method === "card" ? (
-                    <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                      <div className="sm:col-span-2">
-                        <Label htmlFor={`${uid}-cardName`}>Name on card</Label>
-                        <Input
-                          {...register("cardName")}
-                          {...field("cardName")}
-                          autoComplete="cc-name"
-                          className={cn(inputCls, "mt-2")}
-                        />
-                        {err("cardName")}
-                      </div>
-                      <div className="sm:col-span-2">
-                        <Label htmlFor={`${uid}-cardNumber`}>Card number</Label>
-                        <Input
-                          {...register("cardNumber")}
-                          {...field("cardNumber")}
-                          inputMode="numeric"
-                          autoComplete="cc-number"
-                          placeholder="1234 5678 9012 3456"
-                          className={cn(inputCls, "mt-2")}
-                        />
-                        {err("cardNumber")}
-                      </div>
-                      <div>
-                        <Label htmlFor={`${uid}-expiry`}>Expiry</Label>
-                        <Input
-                          {...register("expiry")}
-                          {...field("expiry")}
-                          autoComplete="cc-exp"
-                          placeholder="MM/YY"
-                          className={cn(inputCls, "mt-2")}
-                        />
-                        {err("expiry")}
-                      </div>
-                      <div>
-                        <Label htmlFor={`${uid}-cvc`}>CVC</Label>
-                        <Input
-                          {...register("cvc")}
-                          {...field("cvc")}
-                          inputMode="numeric"
-                          autoComplete="cc-csc"
-                          className={cn(inputCls, "mt-2")}
-                        />
-                        {err("cvc")}
-                      </div>
-                      <p className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
-                        <Lock className="size-3.5" aria-hidden /> Demo only: card details are validated in your browser
-                        and never sent.
-                      </p>
-                    </div>
-                  ) : (
-                    <p className="mt-6 rounded-2xl bg-card p-5 text-sm text-muted-foreground">
-                      Pay in cash when your order arrives. Please keep the exact amount ready.
-                    </p>
-                  )}
+                  {err("paymentMethod")}
+                  <p className="mt-6 rounded-2xl bg-card p-5 text-sm leading-relaxed text-muted-foreground">
+                    {v.paymentMethod === "bank_transfer"
+                      ? "After you place the order we’ll show our bank details. Transfer the total with your order number as the reference, then upload a screenshot of the receipt. We confirm your order once the payment is verified."
+                      : "Pay in cash when your order arrives. We’ll call you to confirm the order before it ships, so please keep your phone nearby."}
+                  </p>
                 </fieldset>
               )}
 
@@ -387,9 +418,12 @@ export function CheckoutForm() {
                       <p className="mt-3 leading-relaxed">
                         {v.fullName}
                         <br />
-                        {v.address}, {v.city} {v.postalCode}
+                        {v.address}
                         <br />
-                        {v.phone} · {v.email}
+                        {v.city}, {v.province} {v.postalCode}
+                        <br />
+                        {v.phone}
+                        {v.email ? ` · ${v.email}` : ""}
                       </p>
                     </div>
                     <div className="rounded-2xl bg-card p-5 text-sm">
@@ -403,24 +437,30 @@ export function CheckoutForm() {
                           Edit
                         </button>
                       </div>
-                      <p className="mt-3">
-                        {v.method === "cod"
-                          ? "Cash on delivery"
-                          : `Card ending ${String(v.cardNumber).replace(/\s/g, "").slice(-4)}`}
-                      </p>
+                      <p className="mt-3">{PAYMENT_LABEL[v.paymentMethod ?? "cod"]}</p>
+                      {v.note && <p className="mt-2 text-muted-foreground">Note: {v.note}</p>}
                     </div>
                   </div>
                   <ul className="mt-6 divide-y rounded-2xl border">
-                    {items.map((i) => (
-                      <li key={i.lineId} className="flex items-center gap-4 p-4 text-sm">
-                        <Image src={i.image} alt="" width={56} height={56} className="size-14 rounded-xl" />
+                    {(quote?.lines ?? []).map((l) => (
+                      <li key={l.variantId} className="flex items-center gap-4 p-4 text-sm">
+                        <Image src={l.image} alt="" width={56} height={56} className="size-14 rounded-xl" />
                         <span className="flex-1">
-                          <span className="block font-medium">{i.name}</span>
+                          <span className="block font-medium">{l.name}</span>
                           <span className="text-muted-foreground">
-                            {i.color} · EU {i.size} · Qty {i.quantity}
+                            {l.color} · EU {l.size} · Qty {l.quantity}
                           </span>
+                          {l.problem && (
+                            <span className="block text-xs text-sale">
+                              {l.problem === "unavailable"
+                                ? "No longer available"
+                                : l.problem === "out_of_stock"
+                                  ? "Sold out"
+                                  : `Only ${l.stock} left`}
+                            </span>
+                          )}
                         </span>
-                        <span className="font-medium tabular-nums">{formatPrice(i.price * i.quantity)}</span>
+                        <span className="font-medium tabular-nums">{formatPrice(l.lineTotal)}</span>
                       </li>
                     ))}
                   </ul>
@@ -428,6 +468,21 @@ export function CheckoutForm() {
               )}
             </motion.div>
           </AnimatePresence>
+
+          {step === steps.length - 1 && problemLine && (
+            <p className="mt-6 text-sm text-sale" role="alert">
+              Some items can’t be ordered as they are.{" "}
+              <Link href="/cart" className="underline underline-offset-4">
+                Update your bag
+              </Link>{" "}
+              to continue.
+            </p>
+          )}
+          {step === steps.length - 1 && !problemLine && quote?.couponError && (
+            <p className="mt-6 text-sm text-sale" role="alert">
+              {quote.couponError} Remove the code to continue.
+            </p>
+          )}
 
           <div className="mt-10 flex items-center justify-between gap-3">
             {step > 0 ? (
@@ -462,10 +517,16 @@ export function CheckoutForm() {
               <Button
                 key="place-order"
                 type="submit"
-                disabled={formState.isSubmitting}
+                disabled={placing || blocked}
                 className="h-12 rounded-full px-9 tracking-[0.18em] uppercase"
               >
-                Place order · {formatPrice(t.total)}
+                {placing ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" aria-hidden /> Placing order…
+                  </>
+                ) : (
+                  <>Place order{quote ? ` · ${formatPrice(quote.total)}` : ""}</>
+                )}
               </Button>
             )}
           </div>
@@ -473,7 +534,7 @@ export function CheckoutForm() {
       </div>
 
       <div className="lg:sticky lg:top-28 lg:self-start">
-        <OrderSummary items={items} />
+        <OrderSummary quote={quote} stale={stale} />
       </div>
     </div>
   );

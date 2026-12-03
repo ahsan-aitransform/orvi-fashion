@@ -2,10 +2,10 @@ import { Footprints, Gem, RotateCcw, Truck } from "lucide-react";
 import { Reveal } from "@/components/effects/reveal";
 import { TiltCard } from "@/components/effects/tilt-card";
 import { SectionHeading } from "./section-heading";
-import { site } from "@/lib/site";
+import { getPublicSettings } from "@/server/queries/catalog";
 import { formatPrice } from "@/lib/format";
 
-const reasons = [
+const reasonsFor = (threshold: number) => [
   {
     icon: Footprints,
     title: "All-day comfort",
@@ -15,7 +15,7 @@ const reasons = [
   {
     icon: Truck,
     title: "Free delivery",
-    text: `Free delivery across Pakistan on orders over ${formatPrice(site.freeShippingThreshold)}.`,
+    text: `Free delivery across Pakistan on orders over ${formatPrice(threshold)}.`,
   },
   {
     icon: RotateCcw,
@@ -24,7 +24,8 @@ const reasons = [
   },
 ];
 
-export function WhyOrvi() {
+export async function WhyOrvi() {
+  const reasons = reasonsFor((await getPublicSettings()).freeDeliveryThreshold);
   return (
     <section aria-labelledby="why-title" className="container-page py-20 lg:py-28">
       <SectionHeading id="why-title" eyebrow="Why Orvi" title="Made to Be Lived In" align="center" />

@@ -89,5 +89,14 @@ export function CategoryIcon({ category, ...props }: IconProps & { category: Cat
           <path d="M37 31 L44 31" className={accent} />
         </svg>
       );
+    default:
+      // Categories added in the admin get a generic shoe-box mark.
+      return (
+        <svg {...base} stroke="currentColor" aria-hidden {...props}>
+          <path d="M12 26 L32 18 L52 26 L52 44 L32 52 L12 44 Z" />
+          <path d="M12 26 L32 34 L52 26 M32 34 L32 52" />
+          <path d="M22 22 L42 30" className={accent} />
+        </svg>
+      );
   }
 }

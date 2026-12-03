@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { categories } from "@/data/products";
+import { getCategories } from "@/server/queries/catalog";
 import { CategoryIcon } from "@/components/brand/icons";
 import { TiltCard } from "@/components/effects/tilt-card";
 import { Reveal } from "@/components/effects/reveal";
 import { SectionHeading } from "./section-heading";
 
 /** "Shop by Category" from "Category tiles & banners.png": sand clay tiles; hovered tile turns navy. */
-export function Categories() {
+export async function Categories() {
+  const categories = await getCategories();
   return (
     <section aria-labelledby="categories-title" className="container-page py-20 lg:py-28">
       <SectionHeading
@@ -30,7 +31,7 @@ export function Categories() {
                       className="size-14 transition-transform duration-500 group-hover:scale-110 sm:size-16"
                     />
                   </span>
-                  <span className="text-sm font-semibold tracking-[0.22em] uppercase">{c.label}</span>
+                  <span className="text-sm font-semibold tracking-[0.22em] uppercase">{c.name}</span>
                 </Link>
               </TiltCard>
             </Reveal>

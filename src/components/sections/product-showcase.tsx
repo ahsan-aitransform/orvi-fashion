@@ -4,13 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import { ProductCard } from "@/components/product/product-card";
 import { Reveal } from "@/components/effects/reveal";
-import { products } from "@/data/products";
 import type { Product } from "@/types/product";
-
-const tabs: { value: string; label: string; items: Product[] }[] = [
-  { value: "new", label: "New Arrivals", items: products.filter((p) => p.isNew) },
-  { value: "best", label: "Best Sellers", items: products.filter((p) => p.isBestSeller) },
-];
 
 function ProductCarousel({ items }: { items: Product[] }) {
   return (
@@ -31,12 +25,17 @@ function ProductCarousel({ items }: { items: Product[] }) {
   );
 }
 
-/** New Arrivals / Best Sellers carousel. */
-export function ProductShowcase() {
+/** New Arrivals / Best Sellers carousel (data from the server wrapper in product-showcase-section). */
+export function ProductShowcase({ newArrivals, bestSellers }: { newArrivals: Product[]; bestSellers: Product[] }) {
+  const tabs = [
+    { value: "new", label: "New Arrivals", items: newArrivals },
+    { value: "best", label: "Best Sellers", items: bestSellers },
+  ].filter((t) => t.items.length > 0);
+  if (!tabs.length) return null;
   return (
     <section aria-labelledby="showcase-title" className="bg-card/60 py-20 lg:py-28">
       <div className="container-page">
-        <Tabs defaultValue="new">
+        <Tabs defaultValue={tabs[0].value}>
           <Reveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="eyebrow text-gold-text">The edit</p>

@@ -4,8 +4,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-// Node 22.18+ strips TypeScript types natively, so the mock catalogue is the single source of truth.
-import { products } from "../data/products.ts";
+// Node 22.18+ strips TypeScript types natively, so the seed catalogue is the single source of truth.
+import { seedProducts as products } from "../src/db/seed-data.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "public", "images", "products");

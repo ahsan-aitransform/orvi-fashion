@@ -15,6 +15,7 @@ import { useCart } from "@/lib/store";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
+import { useStoreSettings } from "@/components/store-settings";
 import { cn } from "@/lib/utils";
 
 export function ProductDetail({ product }: { product: Product }) {
@@ -23,18 +24,26 @@ export function ProductDetail({ product }: { product: Product }) {
   const imageRef = useRef<HTMLDivElement>(null);
   // Unique ids/names: Next.js keeps recently visited pages mounted (hidden), so two product pages can coexist.
   const uid = useId();
-  const [color, setColor] = useState(product.colors[0].name);
-  const [size, setSize] = useState<number | null>(null);
+  const { freeDeliveryThreshold } = useStoreSettings();
+  const [color, setColor] = useState(product.colors[0]?.name ?? "");
+  const [size, setSize] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [sizeError, setSizeError] = useState(false);
 
+  const variantOf = (s: string, c = color) => product.variants.find((v) => v.size === s && v.color === c);
+  const selected = size ? variantOf(size) : undefined;
+  const stock = selected?.stock ?? 0;
+  const maxQty = Math.max(1, Math.min(10, stock || 10));
+  const soldOutEverywhere = product.variants.every((v) => v.stock <= 0);
+
   function addToBag(buyNow = false) {
-    if (size === null) {
+    if (size === null || !selected || selected.stock <= 0) {
       setSizeError(true);
       document.getElementById(`${uid}-size-group`)?.focus();
       return false;
     }
     add({
+      variantId: selected.id,
       productId: product.id,
       slug: product.slug,
       name: product.name,
@@ -42,7 +51,7 @@ export function ProductDetail({ product }: { product: Product }) {
       price: product.price,
       size,
       color,
-      quantity: qty,
+      quantity: Math.min(qty, selected.stock),
     });
     if (buyNow) {
       router.push("/checkout");
@@ -75,7 +84,9 @@ export function ProductDetail({ product }: { product: Product }) {
             ))}
           </span>
           <span className="text-muted-foreground">
-            {product.rating.toFixed(1)} · {product.reviewCount} reviews
+            {product.reviewCount > 0
+              ? `${product.rating.toFixed(1)} · ${product.reviewCount} ${product.reviewCount === 1 ? "review" : "reviews"}`
+              : "No reviews yet"}
           </span>
         </div>
         <Price product={product} className="mt-6 text-2xl" />
@@ -94,7 +105,11 @@ export function ProductDetail({ product }: { product: Product }) {
                   name={`${uid}-color`}
                   value={c.name}
                   checked={color === c.name}
-                  onChange={() => setColor(c.name)}
+                  onChange={() => {
+                    setColor(c.name);
+                    // Keep the size only if it exists in the new colour.
+                    if (size && !(variantOf(size, c.name)?.stock ?? 0)) setSize(null);
+                  }}
                   className="peer sr-only"
                 />
                 <span
@@ -111,34 +126,46 @@ export function ProductDetail({ product }: { product: Product }) {
         <fieldset className="mt-8" aria-describedby={sizeError ? `${uid}-size-error` : undefined}>
           <div className="flex items-center justify-between">
             <legend className="eyebrow">Size (EU)</legend>
-            <SizeGuideDialog isKids={product.category === "kids"} />
+            <SizeGuideDialog isKids={product.gender === "kids" || product.category === "kids"} />
           </div>
           <div
             id={`${uid}-size-group`}
             tabIndex={-1}
             className="mt-3 grid grid-cols-4 gap-2 outline-none sm:grid-cols-6"
           >
-            {product.sizes.map((s) => (
-              <label key={s} className="cursor-pointer">
-                <input
-                  type="radio"
-                  name={`${uid}-size`}
-                  value={s}
-                  checked={size === s}
-                  onChange={() => {
-                    setSize(s);
-                    setSizeError(false);
-                  }}
-                  className="peer sr-only"
-                />
-                <span className="grid h-12 place-items-center rounded-xl border bg-background text-sm font-medium transition-all peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring hover:border-foreground">
-                  {s}
-                </span>
-              </label>
-            ))}
+            {product.sizes.map((s) => {
+              const soldOut = (variantOf(s)?.stock ?? 0) <= 0;
+              return (
+                <label key={s} className={soldOut ? "cursor-not-allowed" : "cursor-pointer"}>
+                  <input
+                    type="radio"
+                    name={`${uid}-size`}
+                    value={s}
+                    checked={size === s}
+                    disabled={soldOut}
+                    onChange={() => {
+                      setSize(s);
+                      setSizeError(false);
+                      setQty((q) => Math.min(q, Math.max(1, variantOf(s)?.stock ?? 1)));
+                    }}
+                    className="peer sr-only"
+                  />
+                  <span className="grid h-12 place-items-center rounded-xl border bg-background text-sm font-medium transition-all peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:text-muted-foreground/50 peer-disabled:line-through peer-enabled:hover:border-foreground">
+                    {s}
+                    {soldOut && <span className="sr-only"> (sold out)</span>}
+                  </span>
+                </label>
+              );
+            })}
           </div>
           <p id={`${uid}-size-error`} role="alert" className="mt-2 min-h-5 text-sm text-sale">
-            {sizeError ? "Please choose a size." : ""}
+            {sizeError
+              ? "Please choose a size."
+              : selected && stock > 0 && stock <= 3
+                ? `Only ${stock} left in this size.`
+                : soldOutEverywhere
+                  ? "Sold out. Check back soon."
+                  : ""}
           </p>
         </fieldset>
 
@@ -146,7 +173,7 @@ export function ProductDetail({ product }: { product: Product }) {
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <QuantityStepper
             value={qty}
-            onChange={(n) => setQty(Math.max(1, Math.min(10, n)))}
+            onChange={(n) => setQty(Math.max(1, Math.min(maxQty, n)))}
             label={product.name}
             className="h-14 px-1"
           />
@@ -172,8 +199,8 @@ export function ProductDetail({ product }: { product: Product }) {
 
         <p className="mt-6 flex items-center gap-2.5 rounded-2xl bg-card p-4 text-sm">
           <Truck className="size-5 shrink-0 text-gold-text" aria-hidden />
-          Free delivery on orders over {formatPrice(site.freeShippingThreshold)} · Pick up in store at{" "}
-          {site.address.street}, {site.address.city}
+          Free delivery on orders over {formatPrice(freeDeliveryThreshold)} · Pick up in store at {site.address.street},{" "}
+          {site.address.city}
         </p>
       </div>
     </div>

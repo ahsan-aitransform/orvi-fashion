@@ -4,5 +4,5 @@
   "singleQuote": false,
   "trailingComma": "all",
   "plugins": ["prettier-plugin-tailwindcss"],
-  "tailwindStylesheet": "./app/globals.css"
+  "tailwindStylesheet": "./src/app/globals.css"
 }

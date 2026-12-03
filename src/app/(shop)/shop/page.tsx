@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ShopView } from "@/components/shop/shop-view";
 import { ProductGridSkeleton } from "@/components/shop/product-grid-skeleton";
+import { listingFilters, parseFilters } from "@/lib/shop-filters";
+import { getShopFacets, searchProducts } from "@/server/queries/catalog";
 
 export const metadata: Metadata = {
   title: "Shop Shoes",
@@ -30,12 +32,18 @@ function ShopFallback() {
   );
 }
 
-// The filterable view reads the URL (useSearchParams), so it streams in under Suspense while the
-// skeleton ships in the prerendered shell.
-export default function ShopPage() {
+// The results depend on the URL, so they stream in under Suspense while the skeleton ships in the
+// prerendered shell. Filtering, search, sorting and pagination all run in SQL (cached per filter set).
+export default function ShopPage({ searchParams }: PageProps<"/shop">) {
   return (
     <Suspense fallback={<ShopFallback />}>
-      <ShopView />
+      <ShopResults searchParams={searchParams} />
     </Suspense>
   );
+}
+
+async function ShopResults({ searchParams }: Pick<PageProps<"/shop">, "searchParams">) {
+  const filters = parseFilters(await searchParams);
+  const [result, facets] = await Promise.all([searchProducts(listingFilters(filters)), getShopFacets()]);
+  return <ShopView filters={filters} facets={facets} result={result} />;
 }

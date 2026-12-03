@@ -2,12 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { Parallax } from "@/components/effects/parallax";
 import { Reveal } from "@/components/effects/reveal";
-import { getProduct } from "@/data/products";
+
+// Campaign artwork for the banner (static so it never depends on catalogue changes).
+const back = { src: "/images/products/sahara-chelsea-boot-1.svg", alt: "Sahara Chelsea Boot" };
+const front = { src: "/images/products/zara-satin-stiletto-1.svg", alt: "Zara Satin Stiletto" };
 
 /** Featured collection banner. Layered parallax: arches, back shoe and front shoe drift at different speeds. */
 export function FeaturedCollection() {
-  const back = getProduct("sahara-chelsea-boot")!;
-  const front = getProduct("zara-satin-stiletto")!;
   return (
     <section aria-labelledby="featured-title" className="container-page py-20 lg:py-28">
       <div className="relative isolate grid overflow-hidden rounded-[2.5rem] bg-navy text-ivory lg:grid-cols-2">
@@ -37,24 +38,12 @@ export function FeaturedCollection() {
         <div className="relative h-80 sm:h-[26rem] lg:h-auto lg:min-h-[34rem]">
           <Parallax offset={70} className="absolute top-6 right-[30%] w-[52%] sm:w-[42%] lg:top-16">
             <div className="arch overflow-hidden shadow-lift">
-              <Image
-                src={back.images[0]}
-                alt={back.name}
-                width={480}
-                height={480}
-                className="aspect-[4/5] object-cover"
-              />
+              <Image src={back.src} alt={back.alt} width={480} height={480} className="aspect-[4/5] object-cover" />
             </div>
           </Parallax>
           <Parallax offset={-50} className="absolute right-[6%] bottom-6 w-[48%] sm:w-[38%] lg:bottom-16">
             <div className="arch overflow-hidden shadow-lift ring-4 ring-navy">
-              <Image
-                src={front.images[0]}
-                alt={front.name}
-                width={420}
-                height={420}
-                className="aspect-[4/5] object-cover"
-              />
+              <Image src={front.src} alt={front.alt} width={420} height={420} className="aspect-[4/5] object-cover" />
             </div>
           </Parallax>
         </div>

@@ -1,20 +1,22 @@
 import Image from "next/image";
 import { InstagramIcon } from "@/components/brand/icons";
 import { Reveal } from "@/components/effects/reveal";
-import { products } from "@/data/products";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 // PLACEHOLDER: swap these for real Instagram posts (or an Instagram feed integration).
 const tiles = [
   { src: "/images/store-front.jpg", alt: "The Orvi Fashion store front", className: "col-span-2 row-span-2" },
-  ...[products[2], products[6], products[8], products[4], products[10], products[12], products[0], products[13]].map(
-    (p, i) => ({
-      src: p.images[i % 2 === 0 ? 1 : 0],
-      alt: p.name,
-      className: "",
-    }),
-  ),
+  ...[
+    ["zara-satin-stiletto", "Zara Satin Stiletto"],
+    ["regent-penny-loafer", "Regent Penny Loafer"],
+    ["sana-strappy-sandal", "Sana Strappy Sandal"],
+    ["sahara-chelsea-boot", "Sahara Chelsea Boot"],
+    ["tiny-star-velcro-sneaker", "Tiny Star Velcro Sneaker"],
+    ["eid-embellished-sandal", "Eid Embellished Sandal"],
+    ["aurelia-leather-sneaker", "Aurelia Leather Sneaker"],
+    ["hunza-high-top", "Hunza High-Top"],
+  ].map(([slug, alt], i) => ({ src: `/images/products/${slug}-${i % 2 === 0 ? 2 : 1}.svg`, alt, className: "" })),
 ];
 
 export function Gallery() {

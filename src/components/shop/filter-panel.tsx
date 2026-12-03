@@ -4,24 +4,27 @@ import { useState } from "react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
-import { allColors, allSizes, brands, categories, maxPrice } from "@/data/products";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ShopFilters } from "@/lib/shop-filters";
+import type { ShopFacets } from "@/server/queries/catalog";
 
 type Patch = Record<string, string | null>;
 
 interface FilterPanelProps {
   filters: ShopFilters;
+  /** Options from the database (categories, sizes, colours, brands, price ceiling). */
+  facets: ShopFacets;
   update: (patch: Patch) => void;
   /** Prefix for element ids so desktop and mobile panels don't collide. */
   idPrefix: string;
 }
 
 const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-const join = (arr: (string | number)[]) => (arr.length ? arr.join(",") : null);
+const join = (arr: string[]) => (arr.length ? arr.join(",") : null);
 
-export function FilterPanel({ filters, update, idPrefix }: FilterPanelProps) {
+export function FilterPanel({ filters, facets, update, idPrefix }: FilterPanelProps) {
+  const { categories, sizes: allSizes, colors: allColors, brands, maxPriceRs: maxPrice } = facets;
   // Local slider state while dragging; committed to the URL on release.
   const [price, setPrice] = useState<[number, number]>([filters.min ?? 0, filters.max ?? maxPrice]);
   const [lastSynced, setLastSynced] = useState({ min: filters.min, max: filters.max });
@@ -46,7 +49,7 @@ export function FilterPanel({ filters, update, idPrefix }: FilterPanelProps) {
                   onCheckedChange={() => update({ category: join(toggle(filters.categories, c.slug)) })}
                 />
                 <label htmlFor={id} className="cursor-pointer text-sm">
-                  {c.label}
+                  {c.name}
                 </label>
               </div>
             );
@@ -96,8 +99,8 @@ export function FilterPanel({ filters, update, idPrefix }: FilterPanelProps) {
             aria-label="Price range"
           />
           <div className="mt-4 flex justify-between text-sm text-muted-foreground tabular-nums">
-            <span>{formatPrice(price[0])}</span>
-            <span>{formatPrice(price[1])}</span>
+            <span>{formatPrice(price[0] * 100)}</span>
+            <span>{formatPrice(price[1] * 100)}</span>
           </div>
         </AccordionContent>
       </AccordionItem>

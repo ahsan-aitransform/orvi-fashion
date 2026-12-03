@@ -1,10 +1,20 @@
-export type Category = "sneakers" | "heels" | "boots" | "loafers" | "sandals" | "kids";
+/** Storefront view models, built from the database in src/server/queries/catalog.ts. */
+
 export type Gender = "women" | "men" | "kids" | "unisex";
+/** Category slug, e.g. "sneakers". */
+export type Category = string;
 
 export interface ProductColor {
   name: string;
   /** Product colourway swatch (catalogue data, not a UI theme colour). */
   hex: string;
+}
+
+export interface ProductVariantView {
+  id: string;
+  size: string;
+  color: string;
+  stock: number;
 }
 
 export interface Product {
@@ -13,13 +23,16 @@ export interface Product {
   name: string;
   brand: string;
   category: Category;
+  categoryName: string;
   gender: Gender;
-  /** Price in PKR. */
+  /** Paisa (Rs 1 = 100). */
   price: number;
-  /** Original price in PKR when the item is on sale. */
+  /** Paisa. Original price when the item is on sale. */
   compareAtPrice?: number;
   colors: ProductColor[];
-  sizes: number[];
+  /** Sizes in display order (EU), e.g. ["40", "41"]. */
+  sizes: string[];
+  /** Average approved-review rating, 0–5 (0 when there are no reviews). */
   rating: number;
   reviewCount: number;
   isNew?: boolean;
@@ -27,17 +40,21 @@ export interface Product {
   description: string;
   details: string[];
   images: string[];
+  /** Active variants with current stock. */
+  variants: ProductVariantView[];
 }
 
 export interface CartItem {
-  /** Unique line id: product + size + colour. */
+  /** Same as variantId: one line per size × colour. */
   lineId: string;
+  variantId: string;
   productId: string;
   slug: string;
   name: string;
   image: string;
+  /** Paisa, as last seen; checkout always re-prices on the server. */
   price: number;
-  size: number;
+  size: string;
   color: string;
   quantity: number;
 }

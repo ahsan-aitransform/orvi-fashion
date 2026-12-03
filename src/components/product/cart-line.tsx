@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import type { CartItem } from "@/types/product";
+import type { PricedLine } from "@/server/pricing";
 import { useCart } from "@/lib/store";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -50,15 +51,25 @@ export function QuantityStepper({
   );
 }
 
+const PROBLEM_TEXT: Record<NonNullable<PricedLine["problem"]>, (stock: number) => string> = {
+  unavailable: () => "No longer available. Please remove it.",
+  out_of_stock: () => "Sold out in this size. Please remove it.",
+  insufficient_stock: (stock) => `Only ${stock} left. Lower the quantity to continue.`,
+};
+
 export function CartLine({
   item,
   onNavigate,
   size = "sm",
+  priced,
 }: {
   item: CartItem;
   onNavigate?: () => void;
   size?: "sm" | "lg";
+  /** Server-priced line (cart and checkout pages): current price and stock problems. */
+  priced?: PricedLine;
 }) {
+  const price = priced?.unitPrice ?? item.price;
   const setQuantity = useCart((s) => s.setQuantity);
   const remove = useCart((s) => s.remove);
   return (
@@ -89,8 +100,13 @@ export function CartLine({
             <p className="mt-0.5 text-xs text-muted-foreground">
               {item.color} · EU {item.size}
             </p>
+            {priced?.problem && (
+              <p role="status" className="mt-1.5 text-xs font-medium text-sale">
+                {PROBLEM_TEXT[priced.problem](priced.stock)}
+              </p>
+            )}
           </div>
-          <p className="shrink-0 text-sm font-semibold tabular-nums">{formatPrice(item.price * item.quantity)}</p>
+          <p className="shrink-0 text-sm font-semibold tabular-nums">{formatPrice(price * item.quantity)}</p>
         </div>
         <div className="mt-auto flex items-center justify-between pt-3">
           <QuantityStepper value={item.quantity} onChange={(n) => setQuantity(item.lineId, n)} label={item.name} />

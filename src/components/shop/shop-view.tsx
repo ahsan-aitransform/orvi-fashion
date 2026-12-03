@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -10,11 +10,11 @@ import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/product/product-card";
 import { FilterPanel } from "./filter-panel";
 import { ProductGridSkeleton } from "./product-grid-skeleton";
-import { products } from "@/data/products";
-import { applyFilters, parseFilters, shopTitle, type SortKey } from "@/lib/shop-filters";
+import { shopTitle, type ShopFilters, type SortKey } from "@/lib/shop-filters";
+import type { ShopFacets } from "@/server/queries/catalog";
+import type { Product } from "@/types/product";
 import { cn } from "@/lib/utils";
 
-const PAGE_SIZE = 9;
 const sortOptions: { value: SortKey; label: string }[] = [
   { value: "featured", label: "Featured" },
   { value: "newest", label: "Newest" },
@@ -23,18 +23,22 @@ const sortOptions: { value: SortKey; label: string }[] = [
   { value: "rating", label: "Top rated" },
 ];
 
-export function ShopView() {
+interface ShopViewProps {
+  filters: ShopFilters;
+  facets: ShopFacets;
+  /** One page of results, filtered, sorted and paginated in SQL. */
+  result: { items: Product[]; total: number; page: number; pages: number };
+}
+
+export function ShopView({ filters, facets, result }: ShopViewProps) {
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const filters = useMemo(() => parseFilters(new URLSearchParams(sp.toString())), [sp]);
-  const results = useMemo(() => applyFilters(products, filters), [filters]);
-  const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
-  const page = Math.min(filters.page, pages);
-  const visible = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const { items: visible, total, page, pages } = result;
+  const categoryNames = Object.fromEntries(facets.categories.map((c) => [c.slug, c.name]));
 
   /** Merge a patch into the URL. Any filter change resets to page 1. */
   function update(patch: Record<string, string | null>, { keepPage = false } = {}) {
@@ -50,7 +54,7 @@ export function ShopView() {
 
   const activeChips = [
     ...filters.categories.map((c) => ({
-      label: c,
+      label: categoryNames[c] ?? c,
       clear: () => update({ category: filters.categories.filter((x) => x !== c).join(",") || null }),
     })),
     ...(filters.gender ? [{ label: filters.gender, clear: () => update({ gender: null }) }] : []),
@@ -81,9 +85,9 @@ export function ShopView() {
       <div className="bg-navy text-ivory">
         <div className="container-page py-12 lg:py-16">
           <p className="eyebrow text-gold">Shop</p>
-          <h1 className="display-lg mt-3">{shopTitle(filters)}</h1>
+          <h1 className="display-lg mt-3">{shopTitle(filters, categoryNames)}</h1>
           <p className="subhead mt-2 text-ivory/80">
-            {results.length} {results.length === 1 ? "style" : "styles"} · crafted for every step
+            {total} {total === 1 ? "style" : "styles"} · crafted for every step
           </p>
         </div>
       </div>
@@ -103,7 +107,7 @@ export function ShopView() {
                 </button>
               )}
             </div>
-            <FilterPanel filters={filters} update={update} idPrefix="d" />
+            <FilterPanel filters={filters} facets={facets} update={update} idPrefix="d" />
           </div>
         </aside>
 
@@ -124,24 +128,24 @@ export function ShopView() {
               <SheetContent side="left" className="w-[88vw] gap-0 bg-background sm:max-w-sm">
                 <SheetHeader className="border-b px-6 py-5">
                   <SheetTitle className="font-display text-xl font-medium">Filters</SheetTitle>
-                  <SheetDescription>{results.length} matching styles</SheetDescription>
+                  <SheetDescription>{total} matching styles</SheetDescription>
                 </SheetHeader>
                 <div className="flex-1 overflow-y-auto px-6">
-                  <FilterPanel filters={filters} update={update} idPrefix="m" />
+                  <FilterPanel filters={filters} facets={facets} update={update} idPrefix="m" />
                 </div>
                 <div className="grid grid-cols-2 gap-3 border-t p-5">
                   <Button variant="outline" className="h-11 rounded-full" onClick={clearAll}>
                     Clear
                   </Button>
                   <Button className="h-11 rounded-full" onClick={() => setSheetOpen(false)}>
-                    Show {results.length}
+                    Show {total}
                   </Button>
                 </div>
               </SheetContent>
             </Sheet>
 
             <p className="hidden text-sm text-muted-foreground lg:block" aria-live="polite">
-              Showing {visible.length} of {results.length}
+              Showing {visible.length} of {total}
             </p>
 
             <div className="ml-auto flex items-center gap-2">

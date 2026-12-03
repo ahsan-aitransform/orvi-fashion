@@ -3,24 +3,38 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { products } from "@/data/products";
 import { formatPrice } from "@/lib/format";
+
+type SearchResult = { id: string; slug: string; name: string; brand: string; price: number; image: string };
 
 export function SearchDialog({ trigger }: { trigger: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const router = useRouter();
 
-  const results = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (term.length < 2) return [];
-    return products
-      .filter((p) => `${p.name} ${p.brand} ${p.category} ${p.gender}`.toLowerCase().includes(term))
-      .slice(0, 5);
-  }, [q]);
+  const term = q.trim().toLowerCase();
+  const [found, setFound] = useState<{ term: string; results: SearchResult[] }>({ term: "", results: [] });
+  const results = term.length >= 2 && found.term === term ? found.results : [];
+  const searching = term.length >= 2 && found.term !== term;
+
+  // Debounced server search (SQL ILIKE over name, brand, category, description).
+  useEffect(() => {
+    if (term.length < 2) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: ctrl.signal })
+        .then((r) => r.json() as Promise<{ results: SearchResult[] }>)
+        .then((d) => setFound({ term, results: d.results }))
+        .catch(() => {});
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [term]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -50,7 +64,8 @@ export function SearchDialog({ trigger }: { trigger: React.ReactNode }) {
           />
         </form>
         <div className="max-h-[50vh] overflow-y-auto p-2">
-          {q.trim().length >= 2 && results.length === 0 && (
+          {searching && <p className="px-4 py-6 text-center text-sm text-muted-foreground">Searching…</p>}
+          {!searching && term.length >= 2 && results.length === 0 && (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">No shoes match “{q}”.</p>
           )}
           {results.map((p) => (
@@ -60,7 +75,7 @@ export function SearchDialog({ trigger }: { trigger: React.ReactNode }) {
               onClick={() => setOpen(false)}
               className="flex items-center gap-4 rounded-2xl p-2 transition-colors hover:bg-muted"
             >
-              <Image src={p.images[0]} alt="" width={56} height={56} className="size-14 rounded-xl" />
+              <Image src={p.image} alt="" width={56} height={56} className="size-14 rounded-xl" />
               <span className="flex-1">
                 <span className="block text-sm font-medium">{p.name}</span>
                 <span className="text-xs text-muted-foreground">{p.brand}</span>

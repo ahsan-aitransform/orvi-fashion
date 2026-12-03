@@ -49,14 +49,15 @@
   --chart-3: var(--orvi-slate);
   --chart-4: var(--orvi-gold-deep);
   --chart-5: var(--orvi-sand);
-  --sidebar: var(--orvi-ivory);
-  --sidebar-foreground: var(--orvi-navy);
-  --sidebar-primary: var(--orvi-navy);
-  --sidebar-primary-foreground: var(--orvi-ivory);
-  --sidebar-accent: var(--orvi-sand);
-  --sidebar-accent-foreground: var(--orvi-navy);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  /* Admin sidebar: navy with gold accents in both colour modes (the storefront doesn't use it). */
+  --sidebar: var(--orvi-navy);
+  --sidebar-foreground: color-mix(in oklab, var(--orvi-ivory) 86%, transparent);
+  --sidebar-primary: var(--orvi-gold);
+  --sidebar-primary-foreground: var(--orvi-navy);
+  --sidebar-accent: color-mix(in oklab, var(--orvi-navy), var(--orvi-ivory) 9%);
+  --sidebar-accent-foreground: var(--orvi-gold);
+  --sidebar-border: color-mix(in oklab, var(--orvi-ivory) 10%, transparent);
+  --sidebar-ring: var(--orvi-gold);
 }
 
 /* Dark mode: midnight canvas, navy cards, ivory text, gold accents. */

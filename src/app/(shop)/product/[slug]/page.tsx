@@ -8,18 +8,18 @@ import { ProductDetail } from "@/components/product/product-detail";
 import { ProductCard } from "@/components/product/product-card";
 import { SectionHeading } from "@/components/sections/section-heading";
 import { ProductPageSkeleton } from "@/components/product/product-skeleton";
-import { getProduct, getRelated, products } from "@/data/products";
+import { getProductBySlug, getProductSlugs, getPublicSettings, getRelatedProducts } from "@/server/queries/catalog";
 import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
 
-// Prerender every product page at build time.
-export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
+// Prerender every live product at build time; new products render on first visit.
+export async function generateStaticParams() {
+  return (await getProductSlugs()).map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProduct(slug);
+  const product = await getProductBySlug(slug);
   if (!product) return { title: "Product not found" };
   return {
     title: product.name,
@@ -47,27 +47,33 @@ export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
 
 async function ProductContent({ params }: { params: PageProps<"/product/[slug]">["params"] }) {
   const { slug } = await params;
-  const product = getProduct(slug);
+  const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const related = getRelated(product);
+  const [related, settings] = await Promise.all([
+    getRelatedProducts(product.id, product.category, product.gender),
+    getPublicSettings(),
+  ]);
+  const inStock = product.variants.some((v) => v.stock > 0);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     description: product.description,
-    sku: product.id,
+    sku: product.variants[0]?.id ?? product.id,
     brand: { "@type": "Brand", name: product.brand },
-    category: product.category,
+    category: product.categoryName,
     image: product.images.map((i) => `${site.url}${i}`),
     color: product.colors.map((c) => c.name).join(", "),
-    aggregateRating: { "@type": "AggregateRating", ratingValue: product.rating, reviewCount: product.reviewCount },
+    ...(product.reviewCount > 0 && {
+      aggregateRating: { "@type": "AggregateRating", ratingValue: product.rating, reviewCount: product.reviewCount },
+    }),
     offers: {
       "@type": "Offer",
       url: `${site.url}/product/${product.slug}`,
       priceCurrency: "PKR",
-      price: product.price,
-      availability: "https://schema.org/InStock",
+      price: (product.price / 100).toFixed(0),
+      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@type": "Organization", name: site.name },
     },
@@ -89,8 +95,8 @@ async function ProductContent({ params }: { params: PageProps<"/product/[slug]">
               <ChevronRight className="size-3" aria-hidden />
             </li>
             <li className="flex items-center gap-1.5">
-              <Link href={`/shop?category=${product.category}`} className="capitalize hover:text-foreground">
-                {product.category}
+              <Link href={`/shop?category=${product.category}`} className="hover:text-foreground">
+                {product.categoryName}
               </Link>
               <ChevronRight className="size-3" aria-hidden />
             </li>
@@ -120,8 +126,8 @@ async function ProductContent({ params }: { params: PageProps<"/product/[slug]">
               <AccordionTrigger className="font-display text-lg hover:no-underline">Shipping</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
                 Delivery across Pakistan in 2–5 working days. Free on orders over{" "}
-                {formatPrice(site.freeShippingThreshold)}; otherwise {formatPrice(site.shippingFee)}. Same-day pick-up
-                available from our {site.address.city} store.
+                {formatPrice(settings.freeDeliveryThreshold)}; otherwise {formatPrice(settings.deliveryFee)}. Same-day
+                pick-up available from our {site.address.city} store.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="returns">

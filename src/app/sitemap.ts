@@ -1,15 +1,15 @@
 import type { MetadataRoute } from "next";
-import { products } from "@/data/products";
+import { getProductSlugs } from "@/server/queries/catalog";
 import { site } from "@/lib/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = ["", "/shop", "/about", "/contact"].map((path) => ({
     url: `${site.url}${path}`,
     changeFrequency: "weekly" as const,
     priority: path === "" ? 1 : 0.8,
   }));
-  const productPages = products.map((p) => ({
-    url: `${site.url}/product/${p.slug}`,
+  const productPages = (await getProductSlugs()).map((slug) => ({
+    url: `${site.url}/product/${slug}`,
     changeFrequency: "weekly" as const,
     priority: 0.7,
   }));
