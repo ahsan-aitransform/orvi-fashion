@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300">
+<text x="300" y="185" text-anchor="middle" font-family="Cinzel, 'Trajan Pro', Georgia, serif" font-weight="500" font-size="130" letter-spacing="5" fill="#FAF7F1">ORVI</text>
+<g transform="translate(419 42) scale(1.6)"><path d="M20 2 C24.5 8 24.5 16 20 22 C15.5 16 15.5 8 20 2Z" fill="#C8A45D"/><path d="M17.5 22 C11 21 5.5 16 4 9 C10 11 15.5 15.5 17.5 22Z" fill="#C8A45D"/><path d="M22.5 22 C29 21 34.5 16 36 9 C30 11 24.5 15.5 22.5 22Z" fill="#C8A45D"/><path d="M9 25 Q20 29 31 25" stroke="#C8A45D" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>
+<line x1="110" y1="236" x2="170" y2="236" stroke="#FAF7F1" stroke-width="2"/>
+<text x="300" y="246" text-anchor="middle" font-family="Montserrat, Arial, sans-serif" font-weight="500" font-size="28" letter-spacing="14" fill="#FAF7F1">FASHION</text>
+<line x1="430" y1="236" x2="490" y2="236" stroke="#FAF7F1" stroke-width="2"/></svg>

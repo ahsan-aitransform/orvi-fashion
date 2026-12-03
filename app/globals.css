@@ -1,26 +1,308 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+@custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------------------
+   Orvi brand palette (from the brand sheet). Every UI colour derives from these.
+   --------------------------------------------------------------------------- */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --orvi-navy: #1c2635;
+  --orvi-midnight: #121a26;
+  --orvi-gold: #c8a45d;
+  --orvi-gold-deep: #7a5c24; /* gold text on light backgrounds (AA on ivory/sand) */
+  --orvi-ivory: #faf7f1;
+  --orvi-sand: #efe8dc;
+  --orvi-slate: #5b6472;
+  --orvi-red: #a3262a; /* sale only */
+
+  /* shadcn semantic tokens: light (ivory) mode */
+  --background: var(--orvi-ivory);
+  --foreground: var(--orvi-navy);
+  --card: var(--orvi-sand);
+  --card-foreground: var(--orvi-navy);
+  --popover: var(--orvi-ivory);
+  --popover-foreground: var(--orvi-navy);
+  --primary: var(--orvi-navy);
+  --primary-foreground: var(--orvi-ivory);
+  --secondary: var(--orvi-sand);
+  --secondary-foreground: var(--orvi-navy);
+  --muted: var(--orvi-sand);
+  --muted-foreground: var(--orvi-slate);
+  --accent: var(--orvi-gold);
+  --accent-foreground: var(--orvi-navy);
+  --destructive: var(--orvi-red);
+  --border: color-mix(in oklab, var(--orvi-sand), var(--orvi-navy) 12%);
+  --input: color-mix(in oklab, var(--orvi-sand), var(--orvi-navy) 18%);
+  --ring: var(--orvi-gold-deep);
+  --radius: 0.875rem;
+
+  /* brand-semantic extras */
+  --gold-text: var(--orvi-gold-deep);
+  --sale: var(--orvi-red);
+  --surface-raised: var(--orvi-ivory); /* inner circles on sand tiles */
+  --shadow-color: 220 30% 15%;
+
+  --chart-1: var(--orvi-gold);
+  --chart-2: var(--orvi-navy);
+  --chart-3: var(--orvi-slate);
+  --chart-4: var(--orvi-gold-deep);
+  --chart-5: var(--orvi-sand);
+  --sidebar: var(--orvi-ivory);
+  --sidebar-foreground: var(--orvi-navy);
+  --sidebar-primary: var(--orvi-navy);
+  --sidebar-primary-foreground: var(--orvi-ivory);
+  --sidebar-accent: var(--orvi-sand);
+  --sidebar-accent-foreground: var(--orvi-navy);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+/* Dark mode: midnight canvas, navy cards, ivory text, gold accents. */
+.dark {
+  --background: var(--orvi-midnight);
+  --foreground: var(--orvi-ivory);
+  --card: var(--orvi-navy);
+  --card-foreground: var(--orvi-ivory);
+  --popover: var(--orvi-navy);
+  --popover-foreground: var(--orvi-ivory);
+  --primary: var(--orvi-gold);
+  --primary-foreground: var(--orvi-midnight);
+  --secondary: color-mix(in oklab, var(--orvi-navy), var(--orvi-ivory) 6%);
+  --secondary-foreground: var(--orvi-ivory);
+  --muted: var(--orvi-navy);
+  --muted-foreground: color-mix(in oklab, var(--orvi-slate), var(--orvi-ivory) 55%);
+  --accent: var(--orvi-gold);
+  --accent-foreground: var(--orvi-midnight);
+  --destructive: color-mix(in oklab, var(--orvi-red), var(--orvi-ivory) 30%);
+  --border: color-mix(in oklab, var(--orvi-navy), var(--orvi-ivory) 12%);
+  --input: color-mix(in oklab, var(--orvi-navy), var(--orvi-ivory) 18%);
+  --ring: var(--orvi-gold);
+  --gold-text: var(--orvi-gold);
+  --sale: color-mix(in oklab, var(--orvi-red), var(--orvi-ivory) 35%);
+  --surface-raised: color-mix(in oklab, var(--orvi-navy), var(--orvi-ivory) 7%);
+  --shadow-color: 220 50% 3%;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* Fixed brand colours, for surfaces that stay navy/gold in both modes (hero, footer, banners) */
+  --color-navy: var(--orvi-navy);
+  --color-midnight: var(--orvi-midnight);
+  --color-gold: var(--orvi-gold);
+  --color-gold-deep: var(--orvi-gold-deep);
+  --color-ivory: var(--orvi-ivory);
+  --color-sand: var(--orvi-sand);
+  --color-slate: var(--orvi-slate);
+  --color-ribbon: var(--orvi-red);
+  /* Mode-aware brand colours */
+  --color-gold-text: var(--gold-text);
+  --color-sale: var(--sale);
+  --color-surface-raised: var(--surface-raised);
+  /* Tints for text/surfaces on fixed navy/red backgrounds (AA contrast) */
+  --color-sale-soft: color-mix(in oklab, var(--orvi-red), var(--orvi-ivory) 55%);
+  --color-gold-soft: color-mix(in oklab, var(--orvi-gold), var(--orvi-ivory) 45%);
+  --color-gold-hover: color-mix(in oklab, var(--orvi-gold), var(--orvi-ivory) 18%);
+  --color-navy-raised: color-mix(in oklab, var(--orvi-navy), var(--orvi-ivory) 8%);
+
+  /* Typography: Cinzel (logo, headlines), Cormorant Garamond italic (sub-headings), Montserrat (body, UI) */
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cinzel), "Trajan Pro", Georgia, serif;
+  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-heading: var(--font-cinzel), Georgia, serif;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Soft layered shadows tinted with navy, never pure black */
+  --shadow-soft:
+    0 1px 2px hsl(var(--shadow-color) / 0.04), 0 4px 12px hsl(var(--shadow-color) / 0.06),
+    0 16px 32px -8px hsl(var(--shadow-color) / 0.08);
+  --shadow-lift:
+    0 2px 4px hsl(var(--shadow-color) / 0.05), 0 12px 24px -4px hsl(var(--shadow-color) / 0.12),
+    0 32px 64px -16px hsl(var(--shadow-color) / 0.22);
+  --shadow-gold: 0 10px 30px -8px color-mix(in oklab, var(--orvi-gold) 60%, transparent);
+
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-float-shadow: float-shadow 6s ease-in-out infinite;
+  --animate-cart-bump: cart-bump 0.45s ease-out;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-12px);
+    }
+  }
+  @keyframes float-shadow {
+    0%,
+    100% {
+      transform: scaleX(1);
+      opacity: 0.55;
+    }
+    50% {
+      transform: scaleX(0.82);
+      opacity: 0.3;
+    }
+  }
+  @keyframes cart-bump {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.25);
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ---------------------------------------------------------------------------
+   Base & type scale
+   --------------------------------------------------------------------------- */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "kern", "liga";
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Visible, on-brand focus ring for keyboard users */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--orvi-gold) 35%, transparent);
+  }
+}
+
+@layer components {
+  /* Small, widely tracked uppercase label (e.g. "COLLECTIONS") */
+  .eyebrow {
+    @apply font-sans text-[0.7rem] font-semibold tracking-[0.32em] uppercase sm:text-xs;
+  }
+  /* Cinzel headline scale */
+  .display-xl {
+    @apply font-display text-5xl leading-[0.95] font-medium sm:text-6xl lg:text-7xl xl:text-[5.5rem];
+  }
+  .display-lg {
+    @apply font-display text-3xl leading-tight font-medium sm:text-4xl lg:text-5xl;
+  }
+  .display-md {
+    @apply font-display text-2xl leading-tight font-medium sm:text-3xl;
+  }
+  /* Cormorant italic sub-heading */
+  .subhead {
+    @apply font-serif text-xl leading-snug italic sm:text-2xl;
+  }
+  .container-page {
+    @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12;
+  }
+  /* Arch: rounded top, softly rounded base (brand motif from hero & opening post) */
+  .arch {
+    border-radius: 999px 999px 1.75rem 1.75rem;
+  }
+  /* Doorway: shallower elliptical top whose height is 40% of the @container width (matches the fanlight) */
+  .arch-door {
+    border-radius: 50% 50% 1.75rem 1.75rem / 40cqw 40cqw 1.75rem 1.75rem;
+  }
+  /* Clay / soft neumorphic surface for tiles and buttons */
+  .clay {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--orvi-ivory) 70%, transparent),
+      inset 0 -2px 6px hsl(var(--shadow-color) / 0.05),
+      var(--shadow-soft);
+  }
+  .glass {
+    @apply backdrop-blur-xl backdrop-saturate-150;
+  }
+}
+
+/* Subtle film grain over the whole page (SVG turbulence, no image request). */
+.grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Touch devices: gentle auto-float replaces cursor tilt. */
+@media (hover: none), (pointer: coarse) {
+  .coarse-float {
+    animation: float-soft 7s ease-in-out infinite;
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
 }
