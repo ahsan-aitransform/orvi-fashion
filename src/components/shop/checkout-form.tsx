@@ -295,7 +295,7 @@ export function CheckoutForm({ account, addresses }: { account: CheckoutAccount;
                           <SelectTrigger
                             {...field("province")}
                             onBlur={f.onBlur}
-                            className={cn(inputCls, "mt-2 w-full")}
+                            className={cn(inputCls, "mt-2 w-full data-[size=default]:h-12")}
                           >
                             <SelectValue placeholder="Choose province" />
                           </SelectTrigger>

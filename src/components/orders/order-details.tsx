@@ -76,7 +76,7 @@ export function StatusTimeline({ order }: { order: Pick<Order, "status" | "histo
 export function OrderDetails({ order, className }: { order: Order; className?: string }) {
   return (
     <div className={cn("grid gap-6 lg:grid-cols-[1fr_20rem]", className)}>
-      <div className="rounded-[2rem] bg-card p-6 sm:p-8">
+      <div className="self-start rounded-[2rem] bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-xl">Order {order.orderNumber}</h2>

@@ -117,32 +117,96 @@ npm i -D drizzle-kit tsx
 npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
 ```
 
+## Storefront and checkout
+
+- **Reads** are Server Components calling `src/server/queries/*`. Catalogue queries use `"use cache"` with the
+  `catalog` / `settings` tags (1 h). Filters, search, sort and pagination run in SQL (12 per page).
+- **Cart and wishlist** live in `localStorage` for guests. Signed in, they are also saved to `carts` / `wishlist_items`:
+  the guest items are merged on login (`components/account-sync.tsx`) and every change is written through.
+- **Prices are never trusted from the browser.** `src/server/pricing.ts` prices the cart (current prices, stock,
+  coupon rules, delivery fee from `store_settings`). The cart and checkout summaries show that server quote.
+- **Placing an order** (`placeOrder` in `src/server/actions/checkout.ts`) runs in one transaction:
+  1. re-price and re-check every line, and lock the coupon row so usage limits can't be overshot;
+  2. upsert the CRM customer by phone;
+  3. insert the order, its items (a snapshot) and the first status row (`pending`);
+  4. clear the saved cart, and save the address if asked.
+
+  If the total changed since the customer saw it, they are asked to review it again. Rate limits: 10 orders per IP
+  and 5 per phone every 10 minutes. Stock is **not** deducted at this point; that happens when staff confirm the order
+  (step 4).
+
+- **Thank-you page** `/checkout/success?order=ORV-…&t=…`. The `t` token is an HMAC of the order number (see
+  `src/server/order-token.ts`), so a guest can open their own order without an account; anyone without the token
+  sees "Order not found". The same link is in the confirmation email.
+- **Payments:**
+  - Cash on delivery.
+  - Bank transfer: the bank details come from `store_settings`; the customer uploads a receipt screenshot (private
+    Vercel Blob, 5 MB max) and the order's payment status becomes "Receipt under review".
+  - JazzCash and Easypaisa show as "Coming soon".
+- **Email:** confirmations are sent with Resend after the response (`after()`). Without `RESEND_API_KEY` they are
+  skipped and logged, so local checkout works.
+- **Account:** `/account` lists orders placed while signed in, `/account/orders/ORV-…` shows the items, totals and
+  status timeline, and `/account/addresses` manages saved addresses (the default one fills in checkout).
+  Guest orders are not attached to an account automatically, because phone numbers aren't verified.
+
+## Products admin (`/admin/products`)
+
+- **List:** server-side search (name, brand, SKU), category and status filters (live, hidden, low stock, out of
+  stock), sorting and pagination (TanStack Table; the state lives in the URL). You can show, hide or delete products
+  one at a time or in bulk.
+- **Add / edit:** details, price and "was" price in rupees, visibility, photos, and the size × colour grid with stock.
+  "Add sizes" creates a whole run at once (e.g. `36-41` in Black, 10 each). SKUs are generated when left empty. Every
+  stock change is written to `inventory_logs`.
+- **Delete** removes the product with its photos, sizes and stock history, and takes it out of customers' bags and
+  wishlists. Past orders keep their own copy of the item. To take a product off sale temporarily, hide it instead.
+- **Photos:** you can upload them (Vercel Blob, needs `BLOB_READ_WRITE_TOKEN`) or paste a path such as
+  `/images/products/x.jpg`. Links to other sites only work for hosts listed in `NEXT_PUBLIC_IMAGE_HOSTS`, which
+  `next.config.ts` also allows for image optimisation.
+- **CSV import** (`/admin/products/import`):
+  1. Download the template (`/api/admin/products/template`, staff only).
+  2. Fill in one row per size + colour; rows with the same `handle` are one product.
+  3. Upload it. The file is checked first and every problem is listed with its row number. Nothing is saved until
+     you confirm, and the whole import then runs in one transaction.
+
+  Re-importing updates existing products (matched by handle) and sets stock to the values in the file. Category
+  names that don't exist yet are created.
+
+- Storefront caches are refreshed right after every change (`updateTag`).
+- The seed no longer adds the 16 demo products. Set `SEED_DEMO_PRODUCTS=true` if you want them back for testing.
+
 ## Structure
 
 ```
 src/
   app/
     (shop)/                storefront: / shop product/[slug] cart checkout wishlist about contact,
-                           login register account invite/[token]
+                           checkout/success login register account (orders, addresses) invite/[token]
     (admin)/admin/         admin CRM (own layout: collapsible sidebar + top bar): dashboard, staff
     api/auth/[...all]/     Better Auth endpoints
+    api/search, api/products  small JSON reads for the search dialog and the wishlist
     layout.tsx             root: fonts, metadata, providers, toaster
     not-found.tsx, sitemap.ts, robots.ts, icon.svg, globals.css (theme)
   proxy.ts                 first auth check for /admin and /account
   db/                      schema.ts, index.ts (Neon client), seed.ts, seed-data.ts, migrations/
   server/
     actions/               Server Actions (all wrapped in action(): role check + Zod)
-    queries/               server-only reads
+    queries/               server-only reads (catalog, orders, addresses, staff, dashboard)
+    pricing.ts             server-side cart pricing (the only source of totals)
+    order-token.ts, rate-limit.ts
     safe-action.ts         the action() wrapper and ActionResult type
   lib/
     auth/                  index.ts (Better Auth config), session.ts (DAL), client.ts, roles.ts
+    email/                 Resend sender + order confirmation template
+    validation/            Zod schemas shared by forms and actions
+    orders.ts              status / payment labels, provinces
     site.ts, store.ts, format.ts, phone.ts, shop-filters.ts, fly-to-cart.ts
   components/
     ui/                    shadcn components (generated)
     admin/                 sidebar, top bar, page heading, staff management
     auth/                  auth shell, login/register/invite forms, sign-out button
+    orders/                order details, status timeline, bank transfer panel
+    account/               order history, address book
     layout/ sections/ product/ shop/ effects/ brand/
-  data/products.ts         mock catalogue (replaced by the database in step 3)
   hooks/                   useHydrated, usePointerFine, usePrefersReducedMotion, useIsMobile
 scripts/                   placeholder art generator
 ```
@@ -183,13 +247,15 @@ in place of cursor tilt.
 | Map                  | `src/app/(shop)/contact/page.tsx`: replace the placeholder with a Google Maps embed                                                                                                             |
 | About copy           | `src/app/(shop)/about/page.tsx`                                                                                                                                                                 |
 | Newsletter & contact | UI only. Connect `src/components/sections/newsletter.tsx` and `src/components/shop/contact-form.tsx` to your email provider or a Server Action                                                  |
-| Checkout & payments  | UI only, with real validation and no payment. Integrate a gateway (e.g. JazzCash, Easypaisa, Stripe) server-side                                                                                |
-| Promo codes          | `src/lib/store.ts` → `PROMO_CODES` (demo: `ORVI10`, `WELCOME15`)                                                                                                                                |
+| Bank details         | `store_settings` (bank name, account title, number, IBAN): editable in admin settings in step 6, or set them in the DB now                                                                      |
+| Receipts and email   | Set `BLOB_READ_WRITE_TOKEN` (receipt uploads) and `RESEND_API_KEY` + `EMAIL_FROM` with a verified domain (confirmation emails)                                                                  |
+| JazzCash / Easypaisa | Shown as "Coming soon" at checkout; integrate the gateway server-side                                                                                                                           |
+| Promo codes          | `coupons` table (demo: `ORVI10`, `WELCOME15`; managed in admin in step 6)                                                                                                                       |
 
 ## Notes
 
 - The logo is inlined as SVG (`src/components/brand/logo.tsx`) from `public/logo/*.svg` so the wordmark renders in
   Cinzel. The original files draw it as `<text>`, and an SVG loaded through `<img>` cannot use web fonts.
-- The cart and wishlist persist to `localStorage`, in the browser only.
+- Guests' cart and wishlist persist to `localStorage`; signed-in users' are also saved in the database.
 - Shop filters live in the URL (`/shop?gender=women&category=heels&size=38&sort=price-asc`), so filtered views
   can be linked and shared.

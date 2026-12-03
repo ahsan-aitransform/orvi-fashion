@@ -14,7 +14,10 @@ import { site } from "@/lib/site";
 
 // Prerender every live product at build time; new products render on first visit.
 export async function generateStaticParams() {
-  return (await getProductSlugs()).map((p) => ({ slug: p.slug }));
+  const slugs = (await getProductSlugs()).map((p) => ({ slug: p.slug }));
+  // Cache Components needs at least one param to validate the route at build time; with an
+  // empty catalogue this placeholder simply renders "not found".
+  return slugs.length ? slugs : [{ slug: "__none" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {

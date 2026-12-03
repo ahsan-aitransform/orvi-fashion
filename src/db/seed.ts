@@ -1,5 +1,5 @@
 /**
- * Seeds the database: admin user, store settings, categories, products (images + size × colour
+ * Seeds the database: admin user, store settings, categories, optional demo products (images + size × colour
  * variants with stock) and demo coupons.
  *
  * Idempotent: safe to run again. Existing rows are updated by slug/code; existing variant stock
@@ -64,8 +64,11 @@ async function main() {
     }
     console.log(`✓ ${categoryIds.size} categories`);
 
+    // Demo catalogue: off by default (real products are added in /admin/products or imported
+    // from CSV). Run with SEED_DEMO_PRODUCTS=true to load the 16 sample products.
+    const demo = process.env.SEED_DEMO_PRODUCTS === "true";
     let variantCount = 0;
-    for (const [i, p] of seedProducts.entries()) {
+    for (const [i, p] of (demo ? seedProducts : []).entries()) {
       const values = {
         name: p.name,
         slug: p.slug,
@@ -143,7 +146,11 @@ async function main() {
         variantCount += variants.length;
       });
     }
-    console.log(`✓ ${seedProducts.length} products, ${variantCount} variants`);
+    console.log(
+      demo
+        ? `✓ ${seedProducts.length} demo products, ${variantCount} variants`
+        : "• demo products skipped (set SEED_DEMO_PRODUCTS=true to load them)",
+    );
 
     await db
       .insert(schema.coupons)

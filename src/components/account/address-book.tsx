@@ -196,7 +196,7 @@ function AddressForm({ initial, onDone }: { initial: SavedAddress | null; onDone
                   id={`${uid}-province`}
                   aria-invalid={!!errors.province}
                   onBlur={f.onBlur}
-                  className="mt-2 h-11 w-full rounded-xl bg-background"
+                  className="mt-2 h-11 w-full rounded-xl bg-background data-[size=default]:h-11"
                 >
                   <SelectValue placeholder="Choose province" />
                 </SelectTrigger>

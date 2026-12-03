@@ -53,7 +53,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
   {
     label: "Catalogue",
     items: [
-      { href: "/admin/products", label: "Products", icon: Package, soon: true },
+      { href: "/admin/products", label: "Products", icon: Package },
       { href: "/admin/inventory", label: "Inventory", icon: Boxes, soon: true },
       { href: "/admin/categories", label: "Categories", icon: FolderTree, soon: true },
       { href: "/admin/reviews", label: "Reviews", icon: MessageSquareText, soon: true },

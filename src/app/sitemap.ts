@@ -8,8 +8,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: path === "" ? 1 : 0.8,
   }));
-  const productPages = (await getProductSlugs()).map((slug) => ({
+  const productPages = (await getProductSlugs()).map(({ slug, updatedAt }) => ({
     url: `${site.url}/product/${slug}`,
+    lastModified: updatedAt,
     changeFrequency: "weekly" as const,
     priority: 0.7,
   }));

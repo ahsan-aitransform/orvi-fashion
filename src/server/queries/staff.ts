@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { connection } from "next/server";
 import { db } from "@/db";
 import { staffInvites, users } from "@/db/schema";
 import { hashInviteToken } from "@/server/invite-token";
@@ -32,6 +33,7 @@ export async function listPendingInvites() {
 
 /** Looks up a still-valid invite from the raw token in the link. */
 export async function findValidInvite(token: string) {
+  await connection(); // compares against the current time: always per request
   const [invite] = await db
     .select({ id: staffInvites.id, email: staffInvites.email, role: staffInvites.role })
     .from(staffInvites)

@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "./index";
@@ -11,6 +12,9 @@ import { isAdmin, isStaff, type Role } from "./roles";
  * Deduplicated per request with React `cache`.
  */
 export const getSession = cache(async () => {
+  // A session is per request and Better Auth reads the clock (expiry checks). With Cache Components
+  // and runtime prefetching, headers() alone can resolve during a prerender, so opt out explicitly.
+  await connection();
   const session = await auth.api.getSession({
     headers: await headers(),
     query: { disableCookieCache: true },
