@@ -5,7 +5,6 @@ import { Check, SearchX } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shop/empty-state";
 import { OrderDetails } from "@/components/orders/order-details";
-import { BankTransferPanel } from "@/components/orders/bank-transfer-panel";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getOrderForCustomer } from "@/server/queries/orders";
 
@@ -38,7 +37,7 @@ async function Placed({ searchParams }: Pick<PageProps<"/checkout/success">, "se
       />
     );
   }
-  const { order, bank } = found;
+  const { order } = found;
   const first = order.shippingName.split(" ")[0];
 
   return (
@@ -52,24 +51,10 @@ async function Placed({ searchParams }: Pick<PageProps<"/checkout/success">, "se
           Your order <strong className="text-foreground">{order.orderNumber}</strong> has been placed.
         </p>
         <p className="mt-3 max-w-lg text-sm text-muted-foreground">
-          {order.paymentMethod === "bank_transfer"
-            ? "Transfer the total using the details below, then upload your receipt. We’ll confirm your order once the payment is verified."
-            : "We’ll call you on your mobile to confirm the order before it ships."}
+          We’ll call you on your mobile to confirm the order before it ships. Please keep the cash ready on delivery.
           {order.shippingEmail ? ` A confirmation is on its way to ${order.shippingEmail}.` : ""}
         </p>
       </div>
-
-      {order.paymentMethod === "bank_transfer" && (
-        <BankTransferPanel
-          className="mt-10"
-          orderNumber={order.orderNumber}
-          token={token}
-          total={order.total}
-          bank={bank}
-          paymentStatus={order.paymentStatus}
-          hasReceipt={order.hasReceipt}
-        />
-      )}
 
       <OrderDetails order={order} className="mt-10" />
 

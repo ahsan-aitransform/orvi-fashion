@@ -9,12 +9,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { Banknote, Check, Landmark, Loader2, ShoppingBag, Smartphone } from "lucide-react";
+import { Banknote, Check, Loader2, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -112,7 +111,7 @@ export function CheckoutForm({ account, addresses }: { account: CheckoutAccount;
       lines: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       couponCode,
       shipping,
-      paymentMethod: paymentMethod as "cod" | "bank_transfer",
+      paymentMethod: paymentMethod as "cod",
       saveAddress: !!account && saveAddress,
       expectedTotal: quote.total,
     });
@@ -253,13 +252,13 @@ export function CheckoutForm({ account, addresses }: { account: CheckoutAccount;
                     {err("phone")}
                   </div>
                   <div>
-                    <Label htmlFor={`${uid}-email`}>Email {optional}</Label>
+                    <Label htmlFor={`${uid}-email`}>Email</Label>
                     <Input
                       {...register("email")}
                       {...field("email")}
                       type="email"
                       autoComplete="email"
-                      placeholder="For your order confirmation"
+                      placeholder="For your order confirmation and tracking"
                       className={cn(inputCls, "mt-2")}
                     />
                     {err("email")}
@@ -351,49 +350,14 @@ export function CheckoutForm({ account, addresses }: { account: CheckoutAccount;
               {step === 1 && (
                 <fieldset>
                   <legend className="mb-6 font-display text-2xl">Payment</legend>
-                  <Controller
-                    control={control}
-                    name="paymentMethod"
-                    render={({ field: f }) => (
-                      <RadioGroup
-                        value={f.value}
-                        onValueChange={f.onChange}
-                        className="grid gap-3 sm:grid-cols-2"
-                        aria-label="Payment method"
-                      >
-                        {[
-                          { value: "cod", label: PAYMENT_LABEL.cod, icon: Banknote },
-                          { value: "bank_transfer", label: PAYMENT_LABEL.bank_transfer, icon: Landmark },
-                          { value: "jazzcash", label: PAYMENT_LABEL.jazzcash, icon: Smartphone, soon: true },
-                          { value: "easypaisa", label: PAYMENT_LABEL.easypaisa, icon: Smartphone, soon: true },
-                        ].map((o) => (
-                          <Label
-                            key={o.value}
-                            htmlFor={`${uid}-m-${o.value}`}
-                            className={cn(
-                              "flex items-center gap-3 rounded-2xl border bg-background p-5 transition-colors",
-                              o.soon ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-                              f.value === o.value && "border-primary shadow-soft",
-                            )}
-                          >
-                            <RadioGroupItem id={`${uid}-m-${o.value}`} value={o.value} disabled={o.soon} />
-                            <o.icon className="size-5 text-gold-text" aria-hidden />
-                            <span className="flex-1">{o.label}</span>
-                            {o.soon && (
-                              <span className="rounded-full bg-muted px-2.5 py-0.5 text-[0.65rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-                                Coming soon
-                              </span>
-                            )}
-                          </Label>
-                        ))}
-                      </RadioGroup>
-                    )}
-                  />
-                  {err("paymentMethod")}
+                  <div className="flex items-center gap-3 rounded-2xl border border-primary bg-background p-5 shadow-soft">
+                    <Banknote className="size-5 text-gold-text" aria-hidden />
+                    <span className="flex-1 font-medium">{PAYMENT_LABEL.cod}</span>
+                    <Check className="size-4 text-gold-text" aria-hidden />
+                  </div>
                   <p className="mt-6 rounded-2xl bg-card p-5 text-sm leading-relaxed text-muted-foreground">
-                    {v.paymentMethod === "bank_transfer"
-                      ? "After you place the order we’ll show our bank details. Transfer the total with your order number as the reference, then upload a screenshot of the receipt. We confirm your order once the payment is verified."
-                      : "Pay in cash when your order arrives. We’ll call you to confirm the order before it ships, so please keep your phone nearby."}
+                    Pay in cash when your order arrives. We’ll call you to confirm the order before it ships, so please
+                    keep your phone nearby.
                   </p>
                 </fieldset>
               )}

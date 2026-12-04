@@ -25,13 +25,14 @@ const optionalText = (max: number) =>
 /** Shipping details: used by the checkout form (browser) and placeOrder (server). */
 export const shippingSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter your full name.").max(80),
-  phone: pkPhone,
+  phone: z.string().trim().min(1, "Please enter your mobile number.").pipe(pkPhone),
   email: z
     .string()
     .trim()
+    .min(1, "Please enter your email.")
     .max(120)
     .refine((v) => v === "" || z.email().safeParse(v).success, "Please enter a valid email.")
-    .transform((v) => v.toLowerCase() || null),
+    .transform((v) => v.toLowerCase()),
   address: z.string().trim().min(6, "Please enter your house, street and area.").max(240),
   city: z.string().trim().min(2, "Please enter your city.").max(60),
   province: z.enum(PROVINCES, "Please choose your province."),

@@ -19,7 +19,6 @@ export type ConfirmationData = {
   total: number;
   /** Absolute link to the order page. */
   orderUrl: string;
-  bank: { name: string | null; title: string | null; account: string | null; iban: string | null } | null;
 };
 
 const NAVY = "#1f2a44";
@@ -39,18 +38,6 @@ export function orderConfirmationEmail(d: ConfirmationData) {
     .join("");
   const totalRow = (label: string, value: string, strong = false) =>
     `<tr><td style="padding:4px 0;${strong ? "font-weight:700;font-size:16px" : "color:#6b6b6b"}">${label}</td><td style="padding:4px 0;text-align:right;${strong ? "font-weight:700;font-size:16px" : ""}">${value}</td></tr>`;
-  const bankBlock =
-    d.paymentMethod === "bank_transfer" && d.bank
-      ? `<div style="margin-top:24px;padding:16px;border-radius:12px;background:#fff;border:1px solid #eadfcd">
-          <p style="margin:0 0 8px;font-weight:700">Bank transfer details</p>
-          <p style="margin:0;line-height:1.7;font-size:14px">
-            ${d.bank.name ? `Bank: ${esc(d.bank.name)}<br>` : ""}${d.bank.title ? `Account title: ${esc(d.bank.title)}<br>` : ""}${d.bank.account ? `Account no: ${esc(d.bank.account)}<br>` : ""}${d.bank.iban ? `IBAN: ${esc(d.bank.iban)}<br>` : ""}
-            Reference: <strong>${esc(d.orderNumber)}</strong>
-          </p>
-          <p style="margin:8px 0 0;font-size:13px;color:#6b6b6b">After paying, upload your receipt on the order page so we can confirm your order.</p>
-        </div>`
-      : "";
-
   const html = `<!doctype html><html><body style="margin:0;background:${IVORY};font-family:Georgia,'Times New Roman',serif;color:${NAVY}">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${IVORY}"><tr><td align="center" style="padding:32px 16px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
@@ -70,7 +57,6 @@ export function orderConfirmationEmail(d: ConfirmationData) {
         <p style="margin:24px 0 4px;font-weight:700">Delivering to</p>
         <p style="margin:0;line-height:1.6">${esc(d.name)}<br>${esc(d.address)}<br>${esc(d.city)}${d.province ? `, ${esc(d.province)}` : ""}<br>${esc(formatPkPhone(d.phone))}</p>
         <p style="margin:16px 0 0">Payment: ${PAYMENT_LABEL[d.paymentMethod]}</p>
-        ${bankBlock}
         <p style="margin:28px 0 0"><a href="${esc(d.orderUrl)}" style="display:inline-block;background:${GOLD};color:${NAVY};padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:700;letter-spacing:1px">View your order</a></p>
       </td></tr>
     </table>
@@ -89,18 +75,6 @@ export function orderConfirmationEmail(d: ConfirmationData) {
     "",
     `Delivering to: ${d.name}, ${d.address}, ${d.city}${d.province ? `, ${d.province}` : ""}, ${formatPkPhone(d.phone)}`,
     `Payment: ${PAYMENT_LABEL[d.paymentMethod]}`,
-    ...(d.paymentMethod === "bank_transfer" && d.bank
-      ? [
-          "",
-          "Bank transfer details:",
-          d.bank.name && `Bank: ${d.bank.name}`,
-          d.bank.title && `Account title: ${d.bank.title}`,
-          d.bank.account && `Account no: ${d.bank.account}`,
-          d.bank.iban && `IBAN: ${d.bank.iban}`,
-          `Reference: ${d.orderNumber}`,
-          "Upload your receipt on the order page after paying.",
-        ].filter(Boolean)
-      : []),
     "",
     `View your order: ${d.orderUrl}`,
   ].join("\n");

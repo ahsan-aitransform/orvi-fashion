@@ -44,8 +44,31 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   failed: "Failed",
 };
 
-/** Methods that can be chosen at checkout today (JazzCash / Easypaisa are shown as "coming soon"). */
-export const CHECKOUT_METHODS = ["cod", "bank_transfer"] as const;
+/** Methods offered at checkout (the DB enum keeps bank_transfer / jazzcash / easypaisa for later). */
+export const CHECKOUT_METHODS = ["cod"] as const;
 
-export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
-export const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+export type Courier = "tcs" | "leopards" | "postex" | "trax" | "mnp";
+export const COURIERS: Courier[] = ["tcs", "leopards", "postex", "trax", "mnp"];
+export const COURIER_LABEL: Record<Courier, string> = {
+  tcs: "TCS",
+  leopards: "Leopards Courier",
+  postex: "PostEx",
+  trax: "Trax",
+  mnp: "M&P",
+};
+
+const CLOSED: OrderStatus[] = ["cancelled", "returned"];
+
+/**
+ * Statuses an order can move to from `current`: any later step of the normal flow (so staff can
+ * skip steps), cancel before it ships, return once it has shipped. Cancelled / returned are final.
+ */
+export function nextStatuses(current: OrderStatus): OrderStatus[] {
+  if (CLOSED.includes(current)) return [];
+  const i = ORDER_FLOW.indexOf(current);
+  const shipped = i >= ORDER_FLOW.indexOf("shipped");
+  return [...ORDER_FLOW.slice(i + 1), shipped ? "returned" : "cancelled"];
+}
+
+/** Statuses during which the order's items are taken out of stock. */
+export const STOCK_HELD: OrderStatus[] = ["confirmed", "packed", "shipped", "out_for_delivery", "delivered"];

@@ -3,11 +3,18 @@ import Link from "next/link";
 import { CheckCircle2, Circle, XCircle } from "lucide-react";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { formatPkPhone } from "@/lib/phone";
-import { ORDER_FLOW, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, STATUS_LABEL, type OrderStatus } from "@/lib/orders";
+import {
+  COURIER_LABEL,
+  ORDER_FLOW,
+  PAYMENT_LABEL,
+  PAYMENT_STATUS_LABEL,
+  STATUS_LABEL,
+  type OrderStatus,
+} from "@/lib/orders";
 import { cn } from "@/lib/utils";
 import type { CustomerOrder } from "@/server/queries/orders";
 
-type Order = Omit<CustomerOrder, "paymentReceiptUrl"> & { hasReceipt: boolean };
+type Order = Omit<CustomerOrder, "paymentReceiptUrl">;
 
 export function StatusBadge({ status, className }: { status: OrderStatus; className?: string }) {
   return (
@@ -141,7 +148,7 @@ export function OrderDetails({ order, className }: { order: Order; className?: s
           {order.trackingNumber && (
             <p className="mt-5 border-t pt-4 text-sm">
               Tracking: <strong>{order.trackingNumber}</strong>
-              {order.courier ? ` (${order.courier.toUpperCase()})` : ""}
+              {order.courier ? ` (${COURIER_LABEL[order.courier]})` : ""}
             </p>
           )}
         </section>

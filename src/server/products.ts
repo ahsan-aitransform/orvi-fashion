@@ -5,6 +5,7 @@ import type { Tx } from "@/db";
 import { inventoryLogs, productImages, products, productVariants } from "@/db/schema";
 import { makeSku, slugify, type productSchema } from "@/lib/validation/product";
 import { ActionError } from "@/server/safe-action";
+import { deleteMedia } from "@/server/media";
 
 export type ProductData = z.output<typeof productSchema>;
 
@@ -58,7 +59,16 @@ export async function writeProduct(
 
   // Images: the list given is the full, ordered set (CSV import skips this when the column is empty).
   if (p.images.length || mode === "replace") {
-    await tx.delete(productImages).where(eq(productImages.productId, id));
+    const before = await tx
+      .delete(productImages)
+      .where(eq(productImages.productId, id))
+      .returning({ url: productImages.url });
+    // Uploaded photos removed from the product are deleted from the database too.
+    const keep = new Set(p.images.map((i) => i.url));
+    await deleteMedia(
+      tx,
+      before.map((b) => b.url).filter((u) => !keep.has(u)),
+    );
     if (p.images.length) {
       await tx
         .insert(productImages)

@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderDetails } from "@/components/orders/order-details";
-import { BankTransferPanel } from "@/components/orders/bank-transfer-panel";
 import { requireUser } from "@/lib/auth/session";
 import { getOrderForCustomer } from "@/server/queries/orders";
 
@@ -33,25 +32,9 @@ async function AccountOrder({ params }: Pick<PageProps<"/account/orders/[orderNu
   const user = await requireUser(`/account/orders/${orderNumber}`);
   const found = await getOrderForCustomer(decodeURIComponent(orderNumber), { userId: user.id });
   if (!found) notFound();
-  const { order, bank } = found;
-  const showBank =
-    order.paymentMethod === "bank_transfer" &&
-    order.paymentStatus !== "paid" &&
-    order.status !== "cancelled" &&
-    order.status !== "returned";
+  const { order } = found;
   return (
     <>
-      {showBank && (
-        <BankTransferPanel
-          className="mt-6"
-          orderNumber={order.orderNumber}
-          token={null}
-          total={order.total}
-          bank={bank}
-          paymentStatus={order.paymentStatus}
-          hasReceipt={order.hasReceipt}
-        />
-      )}
       <OrderDetails order={order} className="mt-6" />
     </>
   );

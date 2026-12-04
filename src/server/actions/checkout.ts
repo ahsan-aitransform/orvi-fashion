@@ -2,26 +2,15 @@
 
 import { after } from "next/server";
 import { and, eq, isNull, notExists, sql } from "drizzle-orm";
-import { put } from "@vercel/blob";
 import { z } from "zod";
 import { db } from "@/db";
-import {
-  addresses,
-  cartItems,
-  carts,
-  customers,
-  orderItems,
-  orders,
-  orderStatusHistory,
-  storeSettings,
-} from "@/db/schema";
+import { addresses, cartItems, carts, customers, orderItems, orders, orderStatusHistory } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
 import { sendEmail } from "@/lib/email";
 import { orderConfirmationEmail } from "@/lib/email/order-confirmation";
-import { RECEIPT_MAX_BYTES, RECEIPT_TYPES } from "@/lib/orders";
 import { site } from "@/lib/site";
 import { paymentMethodSchema, shippingSchema } from "@/lib/validation/checkout";
-import { orderAccessToken, orderReceiptPath, verifyOrderAccessToken } from "@/server/order-token";
+import { orderAccessToken, orderReceiptPath } from "@/server/order-token";
 import { MAX_LINES, MAX_QTY_PER_LINE, priceCart, recordCouponUse } from "@/server/pricing";
 import { clientIp, rateLimit } from "@/server/rate-limit";
 import { action, ActionError } from "@/server/safe-action";
@@ -199,18 +188,6 @@ export const placeOrder = action({ access: "public", schema: placeOrderSchema },
   if (email) {
     // After the response: the customer sees the thank-you page without waiting for the email.
     after(async () => {
-      const [bank] =
-        input.paymentMethod === "bank_transfer"
-          ? await db
-              .select({
-                name: storeSettings.bankName,
-                title: storeSettings.bankAccountTitle,
-                account: storeSettings.bankAccountNumber,
-                iban: storeSettings.bankIban,
-              })
-              .from(storeSettings)
-              .where(eq(storeSettings.id, 1))
-          : [null];
       await sendEmail({
         to: email,
         ...orderConfirmationEmail({
@@ -227,79 +204,10 @@ export const placeOrder = action({ access: "public", schema: placeOrderSchema },
           deliveryFee: placed.quote.deliveryFee,
           total: placed.quote.total,
           orderUrl: `${site.url}${orderReceiptPath(placed.orderNumber, token)}`,
-          bank: bank ?? null,
         }),
       });
     });
   }
 
   return { orderNumber: placed.orderNumber, token, href: orderReceiptPath(placed.orderNumber, token) };
-});
-
-const receiptSchema = z.instanceof(FormData).transform((fd, ctx) => {
-  const parsed = z
-    .object({
-      orderNumber: z.string().regex(/^ORV-\d{1,12}$/),
-      token: z.string().max(64).nullable(),
-      file: z
-        .instanceof(File, { message: "Please choose an image of your receipt." })
-        .refine((f) => f.size > 0, "Please choose an image of your receipt.")
-        .refine((f) => f.size <= RECEIPT_MAX_BYTES, "The image must be 5 MB or smaller.")
-        .refine((f) => RECEIPT_TYPES.includes(f.type), "Upload a JPG, PNG, WEBP or HEIC image."),
-    })
-    .safeParse({ orderNumber: fd.get("orderNumber"), token: fd.get("token"), file: fd.get("file") });
-  if (!parsed.success) {
-    for (const issue of parsed.error.issues) ctx.addIssue({ code: "custom", message: issue.message, path: issue.path });
-    return z.NEVER;
-  }
-  return parsed.data;
-});
-
-/**
- * Bank transfer: the customer uploads a screenshot of their payment. Stored as a private Blob
- * (only staff can open it, through the admin), and the order moves to "receipt under review".
- * Allowed with the order's access token or as the signed-in owner.
- */
-export const uploadPaymentReceipt = action({ access: "public", schema: receiptSchema }, async (input) => {
-  const limited = await rateLimit("receipt", await clientIp(), { limit: 10, windowSec: 600 });
-  if (!limited.ok) throw new ActionError("Too many uploads. Please wait a few minutes and try again.");
-
-  const [order] = await db
-    .select({
-      id: orders.id,
-      userId: orders.userId,
-      paymentMethod: orders.paymentMethod,
-      paymentStatus: orders.paymentStatus,
-      status: orders.status,
-    })
-    .from(orders)
-    .where(eq(orders.orderNumber, input.orderNumber));
-  const user = order && !verifyOrderAccessToken(input.orderNumber, input.token) ? await getCurrentUser() : null;
-  const allowed =
-    order && (verifyOrderAccessToken(input.orderNumber, input.token) || (user && user.id === order.userId));
-  if (!order || !allowed) throw new ActionError("We couldn’t find that order.");
-  if (order.paymentMethod !== "bank_transfer") throw new ActionError("This order isn’t paid by bank transfer.");
-  if (order.status === "cancelled" || order.status === "returned") throw new ActionError("This order is closed.");
-  if (order.paymentStatus === "paid") throw new ActionError("This order is already marked as paid.");
-
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    throw new ActionError("Receipt uploads aren’t switched on yet. Please send your receipt to us on WhatsApp.");
-  }
-  const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[input.file.type] ?? "heic";
-  const blob = await put(`receipts/${input.orderNumber}.${ext}`, input.file, {
-    access: "private",
-    addRandomSuffix: true,
-    contentType: input.file.type,
-  });
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(orders)
-      .set({ paymentReceiptUrl: blob.url, paymentStatus: "awaiting_verification", updatedAt: new Date() })
-      .where(eq(orders.id, order.id));
-    await tx
-      .insert(orderStatusHistory)
-      .values({ orderId: order.id, status: order.status, note: "Payment receipt uploaded" });
-  });
-  return { paymentStatus: "awaiting_verification" as const };
 });

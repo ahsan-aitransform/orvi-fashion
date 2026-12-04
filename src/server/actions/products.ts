@@ -2,13 +2,13 @@
 
 import { inArray, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
-import { put } from "@vercel/blob";
 import { z } from "zod";
 import { db } from "@/db";
-import { categories, products } from "@/db/schema";
-import { productSchema, slugify } from "@/lib/validation/product";
+import { categories, productImages, products } from "@/db/schema";
+import { productSchema } from "@/lib/validation/product";
 import { action, ActionError } from "@/server/safe-action";
 import { writeProduct } from "@/server/products";
+import { deleteMedia, storeImage } from "@/server/media";
 import {
   categoryKey,
   parseProductCsv,
@@ -39,7 +39,18 @@ const ids = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
  * snapshot (name, size, price), so order history is unaffected.
  */
 export const deleteProducts = action({ access: "staff", schema: ids }, async ({ ids }) => {
-  const gone = await db.delete(products).where(inArray(products.id, ids)).returning({ slug: products.slug });
+  const gone = await db.transaction(async (tx) => {
+    const imgs = await tx
+      .select({ url: productImages.url })
+      .from(productImages)
+      .where(inArray(productImages.productId, ids));
+    const rows = await tx.delete(products).where(inArray(products.id, ids)).returning({ slug: products.slug });
+    await deleteMedia(
+      tx,
+      imgs.map((i) => i.url),
+    );
+    return rows;
+  });
   invalidate(...gone.map((g) => g.slug));
   return { deleted: gone.length };
 });
@@ -59,7 +70,7 @@ export const setProductsActive = action(
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
-/** Product photo → public Vercel Blob URL (the form then saves the URL with the product). */
+/** Product photo → resized WebP stored in the database; returns its URL (/media/<id>) for the form. */
 export const uploadProductImage = action(
   {
     access: "staff",
@@ -69,31 +80,24 @@ export const uploadProductImage = action(
         ctx.addIssue({ code: "custom", message: "Choose an image to upload." });
         return z.NEVER;
       }
-      if (!IMAGE_TYPES.includes(f.type)) {
+      if (f.type && !IMAGE_TYPES.includes(f.type)) {
         ctx.addIssue({ code: "custom", message: "Use a JPG, PNG, WEBP or AVIF image." });
         return z.NEVER;
       }
-      if (f.size > 8 * 1024 * 1024) {
-        ctx.addIssue({ code: "custom", message: "Images must be 8 MB or smaller." });
+      if (f.size > 10 * 1024 * 1024) {
+        ctx.addIssue({ code: "custom", message: "Images must be 10 MB or smaller." });
         return z.NEVER;
       }
       return f;
     }),
   },
-  async (file) => {
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
-      throw new ActionError(
-        "Image upload needs BLOB_READ_WRITE_TOKEN (Vercel Blob). Until then, paste an image path such as /images/products/name.jpg.",
-      );
+  async (file, { user }) => {
+    try {
+      return await storeImage(Buffer.from(await file.arrayBuffer()), { filename: file.name, userId: user!.id });
+    } catch (err) {
+      console.error("[upload]", err);
+      throw new ActionError("That file couldn’t be read as an image. Try a JPG or PNG.");
     }
-    const base = slugify(file.name.replace(/\.[a-z0-9]+$/i, "")) || "product";
-    const ext = file.type.split("/")[1].replace("jpeg", "jpg");
-    const blob = await put(`products/${base}.${ext}`, file, {
-      access: "public",
-      addRandomSuffix: true,
-      contentType: file.type,
-    });
-    return { url: blob.url };
   },
 );
 

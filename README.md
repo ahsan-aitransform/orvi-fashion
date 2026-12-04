@@ -35,15 +35,14 @@ cp .env.example .env.local
 
 Fill in `.env.local`. Every key is described in [.env.example](.env.example).
 
-| Key                            | What it is                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------ |
-| `DATABASE_URL`                 | Pooled Neon URL, used by the app                                               |
-| `DATABASE_URL_UNPOOLED`        | Direct Neon URL, used for migrations and the seed                              |
-| `BETTER_AUTH_SECRET`           | Random 32+ byte secret: `openssl rand -base64 32`                              |
-| `BETTER_AUTH_URL`              | The site's origin (`http://localhost:3000` locally, your domain in production) |
-| `SEED_ADMIN_*`                 | Email, password and name of the first admin, created by the seed               |
-| `BLOB_READ_WRITE_TOKEN`        | Vercel Blob token (product images, bank-transfer receipts)                     |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Resend key and a sender on a domain you have verified in Resend                |
+| Key                                                              | What it is                                                                     |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                   | Pooled Neon URL, used by the app                                               |
+| `DATABASE_URL_UNPOOLED`                                          | Direct Neon URL, used for migrations and the seed                              |
+| `BETTER_AUTH_SECRET`                                             | Random 32+ byte secret: `openssl rand -base64 32`                              |
+| `BETTER_AUTH_URL`                                                | The site's origin (`http://localhost:3000` locally, your domain in production) |
+| `SEED_ADMIN_*`                                                   | Email, password and name of the first admin, created by the seed               |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | SMTP mailbox for Nodemailer (e.g. Gmail + App Password)                        |
 
 ### 3. Migrate and seed
 
@@ -143,11 +142,28 @@ npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
   - Bank transfer: the bank details come from `store_settings`; the customer uploads a receipt screenshot (private
     Vercel Blob, 5 MB max) and the order's payment status becomes "Receipt under review".
   - JazzCash and Easypaisa show as "Coming soon".
-- **Email:** confirmations are sent with Resend after the response (`after()`). Without `RESEND_API_KEY` they are
+- **Email:** confirmations are sent with Nodemailer over SMTP after the response (`after()`). Without the SMTP settings they are
   skipped and logged, so local checkout works.
 - **Account:** `/account` lists orders placed while signed in, `/account/orders/ORV-…` shows the items, totals and
   status timeline, and `/account/addresses` manages saved addresses (the default one fills in checkout).
   Guest orders are not attached to an account automatically, because phone numbers aren't verified.
+
+## Orders admin (`/admin/orders`)
+
+- **List:** status tabs ("To do" = not yet delivered, cancelled or returned), search by order number, name, phone,
+  city or tracking number, and pagination.
+- **Order page:** items, totals ("collect on delivery"), the customer's details with Call and WhatsApp buttons,
+  the full history (who changed what, and when), and internal notes.
+- **Status changes** (`updateOrderStatus` in `src/server/actions/orders.ts`, one transaction with the order row
+  locked):
+  - Confirming, or any later step, takes the items out of stock; this fails with a clear message if stock is short.
+  - Cancel and return put the stock back. Every movement is logged in `inventory_logs`.
+  - **Mark as dispatched** (shipped) needs a courier and tracking number, and emails the customer both.
+  - Cancelling can email the customer too.
+  - Delivered marks the COD payment as paid and adds the order to the customer's lifetime spend.
+  - Steps can be skipped (e.g. confirm straight to dispatched). Cancelled and returned orders are final.
+- Tracking can be corrected after dispatch, and the email sent again.
+- Emails need the SMTP settings. Until they are set, the admin is told that no email was sent.
 
 ## Products admin (`/admin/products`)
 
@@ -159,9 +175,11 @@ npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
   stock change is written to `inventory_logs`.
 - **Delete** removes the product with its photos, sizes and stock history, and takes it out of customers' bags and
   wishlists. Past orders keep their own copy of the item. To take a product off sale temporarily, hide it instead.
-- **Photos:** you can upload them (Vercel Blob, needs `BLOB_READ_WRITE_TOKEN`) or paste a path such as
-  `/images/products/x.jpg`. Links to other sites only work for hosts listed in `NEXT_PUBLIC_IMAGE_HOSTS`, which
-  `next.config.ts` also allows for image optimisation.
+- **Photos:** uploads are stored in the database (`media` table, as bytes). Each upload is checked to be a real
+  image, auto-rotated, resized to at most 1600 px and saved as WebP (usually 50–300 KB), then served at
+  `/media/<id>` with long-lived caching. Photos removed from a product, or belonging to a deleted product, are
+  deleted too. You can also paste a path such as `/images/products/x.jpg`, or a link on a host listed in
+  `NEXT_PUBLIC_IMAGE_HOSTS`.
 - **CSV import** (`/admin/products/import`):
   1. Download the template (`/api/admin/products/template`, staff only).
   2. Fill in one row per size + colour; rows with the same `handle` are one product.
@@ -196,7 +214,7 @@ src/
     safe-action.ts         the action() wrapper and ActionResult type
   lib/
     auth/                  index.ts (Better Auth config), session.ts (DAL), client.ts, roles.ts
-    email/                 Resend sender + order confirmation template
+    email/                 Nodemailer (SMTP) sender + order emails
     validation/            Zod schemas shared by forms and actions
     orders.ts              status / payment labels, provinces
     site.ts, store.ts, format.ts, phone.ts, shop-filters.ts, fly-to-cart.ts
@@ -248,7 +266,7 @@ in place of cursor tilt.
 | About copy           | `src/app/(shop)/about/page.tsx`                                                                                                                                                                 |
 | Newsletter & contact | UI only. Connect `src/components/sections/newsletter.tsx` and `src/components/shop/contact-form.tsx` to your email provider or a Server Action                                                  |
 | Bank details         | `store_settings` (bank name, account title, number, IBAN): editable in admin settings in step 6, or set them in the DB now                                                                      |
-| Receipts and email   | Set `BLOB_READ_WRITE_TOKEN` (receipt uploads) and `RESEND_API_KEY` + `EMAIL_FROM` with a verified domain (confirmation emails)                                                                  |
+| Email                | Set the `SMTP_*` settings and `EMAIL_FROM` (confirmation and dispatch emails)                                                                                                                   |
 | JazzCash / Easypaisa | Shown as "Coming soon" at checkout; integrate the gateway server-side                                                                                                                           |
 | Promo codes          | `coupons` table (demo: `ORVI10`, `WELCOME15`; managed in admin in step 6)                                                                                                                       |
 

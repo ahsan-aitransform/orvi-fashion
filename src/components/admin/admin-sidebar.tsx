@@ -45,7 +45,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
   {
     label: "Sales",
     items: [
-      { href: "/admin/orders", label: "Orders", icon: ShoppingCart, soon: true },
+      { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
       { href: "/admin/customers", label: "Customers", icon: Users, soon: true },
       { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, soon: true },
     ],

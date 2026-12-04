@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { orderItems, orders, orderStatusHistory, storeSettings } from "@/db/schema";
+import { orderItems, orders, orderStatusHistory } from "@/db/schema";
 import { verifyOrderAccessToken } from "@/server/order-token";
 
 const detailColumns = {
@@ -27,20 +27,6 @@ async function loadOrder(orderNumber: string) {
 
 export type CustomerOrder = NonNullable<Awaited<ReturnType<typeof loadOrder>>>;
 
-async function bankDetails() {
-  const [row] = await db
-    .select({
-      name: storeSettings.bankName,
-      title: storeSettings.bankAccountTitle,
-      account: storeSettings.bankAccountNumber,
-      iban: storeSettings.bankIban,
-    })
-    .from(storeSettings)
-    .where(eq(storeSettings.id, 1));
-  return row ?? null;
-}
-export type BankDetails = Awaited<ReturnType<typeof bankDetails>> | null;
-
 /**
  * An order for its customer: with the thank-you page token, or for the signed-in user who placed
  * it. Returns null for anyone else (no hint whether the order exists). Staff-only fields are left out.
@@ -55,10 +41,8 @@ export async function getOrderForCustomer(
   const allowed = verifyOrderAccessToken(orderNumber, token) || (!!userId && order.userId === userId);
   if (!allowed) return null;
   const { paymentReceiptUrl, ...rest } = order;
-  return {
-    order: { ...rest, hasReceipt: !!paymentReceiptUrl },
-    bank: order.paymentMethod === "bank_transfer" ? await bankDetails() : null,
-  };
+  void paymentReceiptUrl;
+  return { order: rest };
 }
 
 export const MY_ORDERS_PAGE_SIZE = 10;

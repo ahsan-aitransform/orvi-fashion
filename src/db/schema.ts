@@ -12,6 +12,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   index,
   integer,
   pgEnum,
@@ -566,6 +567,34 @@ export const reviews = pgTable(
     index("reviews_created_at_idx").on(t.createdAt),
     check("reviews_rating_range", sql`${t.rating} between 1 and 5`),
   ],
+);
+
+// ─── Media (uploaded images stored in the database) ─────────────────────────
+
+/** Postgres bytea ⇄ Node Buffer. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+  fromDriver: (v) => (Buffer.isBuffer(v) ? v : Buffer.from(v as unknown as Uint8Array)),
+});
+
+/**
+ * Product photos uploaded from the admin, stored as bytes (already resized to WebP) and served
+ * at /media/<id>. Referenced from product_images.url as "/media/<id>".
+ */
+export const media = pgTable(
+  "media",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    data: bytea("data").notNull(),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    filename: text("filename"),
+    uploadedBy: text("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("media_created_at_idx").on(t.createdAt)],
 );
 
 // ─── Store settings (single row, id = 1) ─────────────────────────────────────

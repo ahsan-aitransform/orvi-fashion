@@ -15,6 +15,13 @@
       "when": 1796318187976,
       "tag": "0001_variant_sort_order",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796382286916,
+      "tag": "0002_media",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 /**
- * Product image URLs we can render with next/image: local files ("/images/…"), Vercel Blob, and any
+ * Product image URLs we can render with next/image: uploaded photos ("/media/<id>"), local files ("/images/…"), Vercel Blob, and any
  * extra hosts listed in NEXT_PUBLIC_IMAGE_HOSTS (comma-separated, e.g. "res.cloudinary.com").
  * next.config.ts allows the same hosts, so the image optimiser can't be used to fetch arbitrary URLs.
  */
@@ -24,4 +24,4 @@ export function isAllowedImageUrl(url: string) {
 }
 
 export const IMAGE_URL_HINT =
-  "Use an uploaded image, a path like /images/products/name.jpg, or an https link on an allowed host (NEXT_PUBLIC_IMAGE_HOSTS).";
+  "Upload the photo, or use a path like /images/products/name.jpg, or an https link on an allowed host (NEXT_PUBLIC_IMAGE_HOSTS).";
