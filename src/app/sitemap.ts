@@ -3,7 +3,7 @@ import { getProductSlugs } from "@/server/queries/catalog";
 import { site } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages = ["", "/shop", "/about", "/contact"].map((path) => ({
+  const pages = ["", "/shop", "/about", "/contact", "/track"].map((path) => ({
     url: `${site.url}${path}`,
     changeFrequency: "weekly" as const,
     priority: path === "" ? 1 : 0.8,

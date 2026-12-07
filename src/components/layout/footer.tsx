@@ -19,6 +19,7 @@ const columns = [
     title: "Orvi",
     links: [
       { label: "Our Story", href: "/about" },
+      { label: "Track Order", href: "/track" },
       { label: "Visit the Store", href: "/contact" },
       { label: "Wishlist", href: "/wishlist" },
       { label: "Your Bag", href: "/cart" },
