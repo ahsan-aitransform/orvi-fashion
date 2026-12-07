@@ -5,18 +5,23 @@ import { defineConfig } from "drizzle-kit";
 try {
   loadEnvFile(".env.local");
 } catch {
-  // CI / Vercel: variables come from the environment.
+  // CI / production: variables come from the environment.
 }
 
-// Migrations use the direct (non-pooled) connection, as Neon recommends for DDL.
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
-if (!url) throw new Error("Set DATABASE_URL (and ideally DATABASE_URL_UNPOOLED) in .env.local");
+// Migrations change tables, so they run as the database owner, not the website's limited login.
+// Run `npm run pos:setup` first (it creates the web schema, web.company_id() and the login).
+const url = process.env.POS_ADMIN_DATABASE_URL;
+if (!url) throw new Error("Set POS_ADMIN_DATABASE_URL (owner connection) in .env.local");
 
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./src/db/schema.ts",
+  // Only the website's own tables; the catalogue views (src/db/catalog.ts) come from src/db/pos/setup.sql.
+  schema: "./src/db/tables.ts",
   out: "./src/db/migrations",
   dbCredentials: { url },
+  // Never look at or touch E-Footwear's schemas.
+  schemaFilter: ["web"],
+  migrations: { schema: "web", table: "__drizzle_migrations" },
   strict: true,
   verbose: true,
 });

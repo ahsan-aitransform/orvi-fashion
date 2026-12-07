@@ -5,22 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1796316212422,
-      "tag": "0000_init",
+      "when": 1796658017596,
+      "tag": "0000_web_init",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1796318187976,
-      "tag": "0001_variant_sort_order",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796382286916,
-      "tag": "0002_media",
+      "when": 1796659879076,
+      "tag": "0001_order_store_and_pos_sale",
       "breakpoints": true
     }
   ]

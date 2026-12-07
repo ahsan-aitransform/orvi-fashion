@@ -72,7 +72,8 @@ export async function loadLines(exec: Exec, input: CartInputLine[]): Promise<Pri
   return lines.flatMap(({ variantId, quantity }) => {
     const v = byId.get(variantId);
     if (!v) return []; // deleted variant: silently dropped from the cart
-    const unitPrice = v.product.price;
+    // E-Footwear prices each size separately.
+    const unitPrice = v.price;
     const problem: PricedLine["problem"] =
       !v.isActive || !v.product.isActive
         ? "unavailable"

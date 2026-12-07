@@ -58,7 +58,7 @@ export const placeOrder = action({ access: "public", schema: placeOrderSchema },
     const bad = quote.lines.find((l) => l.problem);
     if (bad) {
       throw new ActionError(
-        `${bad.name} (EU ${bad.size}, ${bad.color}) ${PROBLEM_TEXT[bad.problem!]}. Please update your bag.`,
+        `${bad.name} (size ${bad.size}, ${bad.color}) ${PROBLEM_TEXT[bad.problem!]}. Please update your bag.`,
       );
     }
     if (quote.lines.length === 0) throw new ActionError("Your bag is empty.");

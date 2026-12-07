@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, count, desc, eq, exists, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, productImages, products, productVariants } from "@/db/schema";
+import { outer } from "@/db/outer";
+import { categories, orderItems, orders, productImages, products, productVariants } from "@/db/schema";
 import { assertRole } from "@/lib/auth/session";
 
 export const ADMIN_PAGE_SIZES = [20, 50, 100] as const;
@@ -36,12 +37,12 @@ export function parseAdminProductQuery(sp: Record<string, string | string[] | un
   };
 }
 
-const totalStock = sql<number>`coalesce((select sum(${productVariants.stock}) from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.isActive}), 0)::int`;
-const variantCount = sql<number>`(select count(*) from ${productVariants} where ${productVariants.productId} = ${products.id})::int`;
-const lowVariants = sql<number>`(select count(*) from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.isActive} and ${productVariants.stock} <= ${productVariants.lowStockThreshold})::int`;
+const totalStock = sql<number>`coalesce((select sum(${productVariants.stockTotal}) from ${productVariants} where ${productVariants.productId} = ${outer(products.id)} and ${productVariants.isActive}), 0)::int`;
+const variantCount = sql<number>`(select count(*) from ${productVariants} where ${productVariants.productId} = ${outer(products.id)})::int`;
+const lowVariants = sql<number>`(select count(*) from ${productVariants} where ${productVariants.productId} = ${outer(products.id)} and ${productVariants.isActive} and ${productVariants.stockTotal} <= ${productVariants.lowStockThreshold})::int`;
 const firstImage = sql<
   string | null
->`(select ${productImages.url} from ${productImages} where ${productImages.productId} = ${products.id} order by ${productImages.sortOrder} limit 1)`;
+>`(select ${productImages.url} from ${productImages} where ${productImages.productId} = ${outer(products.id)} order by ${productImages.sortOrder} limit 1)`;
 
 /** Admin product list: search, filters, sort and pagination all in SQL. */
 export async function listAdminProducts(q: AdminProductQuery) {
@@ -54,6 +55,7 @@ export async function listAdminProducts(q: AdminProductQuery) {
         ilike(products.name, term),
         ilike(products.brand, term),
         ilike(products.slug, term),
+        ilike(products.code, term),
         exists(
           db
             .select({ one: sql`1` })
@@ -85,6 +87,7 @@ export async function listAdminProducts(q: AdminProductQuery) {
         id: products.id,
         name: products.name,
         slug: products.slug,
+        code: products.code,
         brand: products.brand,
         category: categories.name,
         price: products.price,
@@ -163,3 +166,74 @@ export async function getAdminProduct(id: string) {
 }
 
 export type AdminProduct = NonNullable<Awaited<ReturnType<typeof getAdminProduct>>>;
+
+/**
+ * Read-only stock for one E-Footwear product: every size × colour, per active store, with what is on the shelf,
+ * what is held for confirmed online orders, and what can still be sold online. Plus the open orders holding pairs.
+ */
+export async function getProductStock(id: string) {
+  await assertRole("staff");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const p = await db.query.products.findFirst({
+    where: eq(products.id, id),
+    columns: { id: true, name: true, slug: true, code: true, brand: true, price: true, isActive: true },
+    with: {
+      category: { columns: { name: true } },
+      images: { columns: { url: true }, orderBy: [asc(productImages.sortOrder)], limit: 1 },
+      variants: {
+        columns: {
+          id: true,
+          size: true,
+          color: true,
+          sku: true,
+          price: true,
+          stockTotal: true,
+          isActive: true,
+          lowStockThreshold: true,
+        },
+        orderBy: [asc(productVariants.sortOrder)],
+        with: {
+          stores: {
+            columns: { storeId: true, storeName: true, isPrimary: true, stock: true, onHand: true, held: true },
+          },
+        },
+      },
+    },
+  });
+  if (!p) return null;
+
+  // Store columns: the main store first, then by name.
+  const storeMap = new Map<string, { id: string; name: string; isPrimary: boolean }>();
+  for (const v of p.variants)
+    for (const s of v.stores) storeMap.set(s.storeId, { id: s.storeId, name: s.storeName, isPrimary: s.isPrimary });
+  const stores = [...storeMap.values()].sort(
+    (a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.name.localeCompare(b.name),
+  );
+
+  const holds = await db
+    .select({
+      orderNumber: orders.orderNumber,
+      status: orders.status,
+      size: orderItems.size,
+      color: orderItems.color,
+      quantity: orderItems.quantity,
+      storeName: orderItems.storeName,
+    })
+    .from(orderItems)
+    .innerJoin(orders, eq(orders.id, orderItems.orderId))
+    .where(and(eq(orderItems.productId, p.id), eq(orders.stockDeducted, true), sql`${orders.posPostedAt} is null`))
+    .orderBy(asc(orders.createdAt));
+
+  return {
+    ...p,
+    image: p.images[0]?.url ?? null,
+    stores,
+    variants: p.variants.map((v) => ({
+      ...v,
+      byStore: Object.fromEntries(v.stores.map((s) => [s.storeId, s])),
+    })),
+    holds,
+  };
+}
+
+export type ProductStock = NonNullable<Awaited<ReturnType<typeof getProductStock>>>;

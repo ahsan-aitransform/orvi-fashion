@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRef } from "react";
-import { Star } from "lucide-react";
+import { MapPin, Star } from "lucide-react";
 import { toast } from "sonner";
 import type { Product } from "@/types/product";
 import { TiltCard } from "@/components/effects/tilt-card";
@@ -50,6 +50,34 @@ export function Price({ product, className }: { product: Product; className?: st
   );
 }
 
+/** Which E-Footwear stores have the product (or the chosen size) in stock. */
+export function StorePills({ stores, max = 2, className }: { stores: string[]; max?: number; className?: string }) {
+  if (!stores.length) return null;
+  const shown = stores.slice(0, max);
+  const more = stores.length - shown.length;
+  return (
+    <ul className={cn("flex flex-wrap gap-1", className)} aria-label="In stock at">
+      {shown.map((name) => (
+        <li
+          key={name}
+          className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground"
+        >
+          <MapPin className="size-3" aria-hidden />
+          {name}
+        </li>
+      ))}
+      {more > 0 && (
+        <li
+          className="inline-flex items-center rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[0.65rem] font-medium text-muted-foreground"
+          title={stores.slice(max).join(", ")}
+        >
+          +{more} more
+        </li>
+      )}
+    </ul>
+  );
+}
+
 interface ProductCardProps {
   product: Product;
   layout?: "grid" | "list";
@@ -75,12 +103,12 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
       slug: product.slug,
       name: product.name,
       image: product.images[0],
-      price: product.price,
+      price: variant.price,
       size,
       color: variant.color,
     });
     flyToCart(imgRef.current);
-    toast.success("Added to your bag", { description: `${product.name} · EU ${size}` });
+    toast.success("Added to your bag", { description: `${product.name} · Size ${size}` });
   }
 
   const href = `/product/${product.slug}`;
@@ -106,6 +134,7 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
             </Link>
           </h3>
           <p className="mt-2 line-clamp-2 hidden text-sm text-muted-foreground sm:block">{product.description}</p>
+          <StorePills stores={product.stores} max={3} className="mt-3" />
           <Price product={product} className="mt-auto pt-3" />
         </div>
         <WishlistButton productId={product.id} name={product.name} className="absolute top-4 right-4 z-20" />
@@ -141,7 +170,7 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
 
           {/* Quick add: size chips slide up on hover (pointer devices) */}
           <div className="absolute inset-x-3 bottom-3 z-20 hidden translate-y-3 rounded-2xl bg-background/90 p-3 opacity-0 shadow-soft backdrop-blur transition-all duration-300 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 [@media(hover:hover)]:block">
-            <p className="eyebrow mb-2 text-center text-[0.6rem] text-muted-foreground">Quick add · EU size</p>
+            <p className="eyebrow mb-2 text-center text-[0.6rem] text-muted-foreground">Quick add · Size</p>
             <div className="flex flex-wrap justify-center gap-1">
               {product.sizes.map((s) => {
                 const soldOut = !variantFor(s);
@@ -171,6 +200,7 @@ export function ProductCard({ product, layout = "grid", priority, index = 0 }: P
               {product.name}
             </Link>
           </h3>
+          <StorePills stores={product.stores} className="mt-1" />
           <div className="mt-auto flex items-end justify-between gap-2 pt-2">
             <Price product={product} />
             {product.reviewCount > 0 && (

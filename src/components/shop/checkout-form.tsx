@@ -412,7 +412,7 @@ export function CheckoutForm({ account, addresses }: { account: CheckoutAccount;
                         <span className="flex-1">
                           <span className="block font-medium">{l.name}</span>
                           <span className="text-muted-foreground">
-                            {l.color} · EU {l.size} · Qty {l.quantity}
+                            {l.color} · Size {l.size} · Qty {l.quantity}
                           </span>
                           {l.problem && (
                             <span className="block text-xs text-sale">

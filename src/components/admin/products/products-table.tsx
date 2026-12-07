@@ -59,6 +59,8 @@ type Props = {
   query: AdminProductQuery;
   result: { rows: AdminProductRow[]; total: number; pages: number };
   categories: { id: string; name: string; slug: string }[];
+  /** Catalogue managed in E-Footwear: no editing, hiding, deleting or selecting here. */
+  readOnly?: boolean;
 };
 
 const STATUS_OPTIONS = [
@@ -69,7 +71,7 @@ const STATUS_OPTIONS = [
   { value: "out", label: "Out of stock" },
 ];
 
-export function ProductsTable({ query, result, categories }: Props) {
+export function ProductsTable({ query, result, categories, readOnly = false }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -136,7 +138,7 @@ export function ProductsTable({ query, result, categories }: Props) {
         )}
       </button>
     );
-    return [
+    const cols: ColumnDef<AdminProductRow>[] = [
       {
         id: "select",
         header: ({ table }) => (
@@ -169,6 +171,7 @@ export function ProductsTable({ query, result, categories }: Props) {
             <span className="min-w-0">
               <span className="block truncate font-medium hover:text-gold-text">{p.name}</span>
               <span className="block truncate text-xs text-muted-foreground">
+                {readOnly && p.code ? `${p.code} · ` : ""}
                 {p.brand}
                 {p.category ? ` · ${p.category}` : ""}
               </span>
@@ -222,48 +225,56 @@ export function ProductsTable({ query, result, categories }: Props) {
       {
         id: "actions",
         header: () => <span className="sr-only">Actions</span>,
-        cell: ({ row: { original: p } }) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={`Actions for ${p.name}`}>
-                <MoreHorizontal className="size-4" aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link href={`/admin/products/${p.id}`}>
-                  <Pencil className="size-4" aria-hidden /> Edit
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href={`/product/${p.slug}`} target="_blank" rel="noreferrer">
-                  <Eye className="size-4" aria-hidden /> View on store
-                </a>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  run(p.isActive ? "Product hidden." : "Product is live.", () =>
-                    setProductsActive({ ids: [p.id], active: !p.isActive }),
-                  )
-                }
-              >
-                {p.isActive ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-                {p.isActive ? "Hide from store" : "Show on store"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setConfirm({ ids: [p.id], label: `“${p.name}”` })}
-              >
-                <Trash2 className="size-4" aria-hidden /> Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ),
+        cell: ({ row: { original: p } }) =>
+          readOnly ? (
+            <Button asChild variant="ghost" size="icon" aria-label={`View ${p.name} on the store`}>
+              <a href={`/product/${p.slug}`} target="_blank" rel="noreferrer">
+                <Eye className="size-4" aria-hidden />
+              </a>
+            </Button>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={`Actions for ${p.name}`}>
+                  <MoreHorizontal className="size-4" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link href={`/admin/products/${p.id}`}>
+                    <Pencil className="size-4" aria-hidden /> Edit
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={`/product/${p.slug}`} target="_blank" rel="noreferrer">
+                    <Eye className="size-4" aria-hidden /> View on store
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    run(p.isActive ? "Product hidden." : "Product is live.", () =>
+                      setProductsActive({ ids: [p.id], active: !p.isActive }),
+                    )
+                  }
+                >
+                  {p.isActive ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                  {p.isActive ? "Hide from store" : "Show on store"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setConfirm({ ids: [p.id], label: `“${p.name}”` })}
+                >
+                  <Trash2 className="size-4" aria-hidden /> Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ),
       },
     ];
+    return readOnly ? cols.filter((c) => c.id !== "select") : cols;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt when the sort changes
-  }, [query.sort, query.dir]);
+  }, [query.sort, query.dir, readOnly]);
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table manages its own memoisation
   const table = useReactTable({
@@ -414,7 +425,9 @@ export function ProductsTable({ query, result, categories }: Props) {
             <p className="max-w-sm text-sm text-muted-foreground">
               {filtered
                 ? "Try a different search or clear the filters."
-                : "Add your first product, or import your whole catalogue from a CSV file."}
+                : readOnly
+                  ? "Add products in E-Footwear and they appear here within a minute."
+                  : "Add your first product, or import your whole catalogue from a CSV file."}
             </p>
             {filtered ? (
               <Button
@@ -427,7 +440,7 @@ export function ProductsTable({ query, result, categories }: Props) {
               >
                 Clear filters
               </Button>
-            ) : (
+            ) : readOnly ? null : (
               <div className="flex gap-2">
                 <Button asChild variant="outline" className="rounded-full">
                   <Link href="/admin/products/import">

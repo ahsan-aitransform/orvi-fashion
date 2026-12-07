@@ -1,14 +1,15 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { and, asc, desc, eq, exists, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, productImages, products, productVariants, storeSettings } from "@/db/schema";
+import { categories, productImages, products, productVariants, storeSettings, variantStoreStock } from "@/db/schema";
 import type { ShopFilters } from "@/lib/shop-filters";
 import type { Gender, Product, ProductColor } from "@/types/product";
 
 /**
- * Storefront reads. Everything here is public catalogue data, cached with `use cache` and tagged so
- * admin changes (products, stock, settings) can refresh it with updateTag():
+ * Storefront reads. Products come from E-Footwear (views in the `web` schema), which changes them
+ * without telling the website, so catalogue reads are cached for about a minute ("minutes" profile)
+ * instead of hours. Tags still let website actions refresh at once with updateTag():
  *   "catalog"          every product listing and product page
  *   "product:<slug>"   one product page
  *   "settings"         store settings (delivery fee, contact details)
@@ -39,12 +40,26 @@ function loadProducts(where?: SQL, orderBy: SQL[] = [], limit?: number, offset?:
       category: { columns: { slug: true, name: true } },
       images: { columns: { url: true }, orderBy: [asc(productImages.sortOrder)] },
       variants: {
-        columns: { id: true, size: true, color: true, colorHex: true, stock: true },
+        columns: { id: true, size: true, color: true, colorHex: true, stock: true, price: true },
         where: eq(productVariants.isActive, true),
         orderBy: [asc(productVariants.sortOrder), asc(productVariants.sku)],
+        with: {
+          stores: {
+            columns: { storeName: true, stock: true },
+            where: gt(variantStoreStock.stock, 0),
+            orderBy: [desc(variantStoreStock.isPrimary), asc(variantStoreStock.storeName)],
+          },
+        },
       },
     },
   });
+}
+
+/** Stores with any size in stock; the main store comes first because each list is ordered that way. */
+function storeNames(variants: ProductRow["variants"]) {
+  const names = new Set<string>();
+  for (const v of variants) for (const st of v.stores) names.add(st.storeName);
+  return [...names];
 }
 
 function toView(p: ProductRow): Product {
@@ -73,7 +88,15 @@ function toView(p: ProductRow): Product {
     description: p.description,
     details: p.details,
     images: p.images.length ? p.images.map((i) => i.url) : ["/images/products/placeholder.svg"],
-    variants: p.variants.map(({ id, size, color, stock }) => ({ id, size, color, stock })),
+    variants: p.variants.map(({ id, size, color, stock, price, stores }) => ({
+      id,
+      size,
+      color,
+      stock,
+      price,
+      stores: stores.map((st) => ({ name: st.storeName, stock: st.stock })),
+    })),
+    stores: storeNames(p.variants),
   };
 }
 
@@ -114,7 +137,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
 export async function getCategories() {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   return db
     .select({ slug: categories.slug, name: categories.name, image: categories.image })
     .from(categories)
@@ -128,7 +151,7 @@ export type ShopFacets = Awaited<ReturnType<typeof getShopFacets>>;
 export async function getShopFacets() {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   const live = eq(products.isActive, true);
   const [cats, brands, colors, sizes, [price]] = await Promise.all([
     getCategories(),
@@ -163,6 +186,13 @@ export async function getShopFacets() {
 
 type ListingFilters = Omit<ShopFilters, "view">;
 
+/**
+ * The outer product row inside correlated sub-queries. Drizzle writes `products.id` there as
+ * "web"."products"."id", which doesn't match the "products" alias of relational queries, so the
+ * reference is written by hand ("products" also names the table in plain selects).
+ */
+const outerProduct = { id: sql.raw(`"products"."id"`), categoryId: sql.raw(`"products"."category_id"`) };
+
 function listingWhere(f: ListingFilters): SQL {
   const conds: SQL[] = [eq(products.isActive, true)];
 
@@ -189,7 +219,7 @@ function listingWhere(f: ListingFilters): SQL {
       db
         .select({ one: sql`1` })
         .from(productVariants)
-        .where(and(eq(productVariants.productId, products.id), eq(productVariants.isActive, true), cond)),
+        .where(and(sql`${productVariants.productId} = ${outerProduct.id}`, eq(productVariants.isActive, true), cond)),
     );
   if (f.sizes.length) conds.push(variantMatch(inArray(productVariants.size, f.sizes)));
   if (f.colors.length) conds.push(variantMatch(inArray(productVariants.color, f.colors)));
@@ -207,7 +237,7 @@ function listingWhere(f: ListingFilters): SQL {
           db
             .select({ one: sql`1` })
             .from(categories)
-            .where(and(eq(categories.id, products.categoryId), ilike(categories.name, pattern))),
+            .where(and(sql`${categories.id} = ${outerProduct.categoryId}`, ilike(categories.name, pattern))),
         ),
       )!,
     );
@@ -226,7 +256,7 @@ const SORTS: Record<ShopFilters["sort"], SQL[]> = {
 export async function searchProducts(f: ListingFilters) {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   const where = listingWhere(f);
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)::int` })
@@ -243,7 +273,7 @@ export async function searchProducts(f: ListingFilters) {
 export async function getProductBySlug(slug: string) {
   "use cache";
   cacheTag(CATALOG_TAG, productTag(slug));
-  cacheLife("hours");
+  cacheLife("minutes");
   const [row] = await loadProducts(and(eq(products.slug, slug), eq(products.isActive, true)), [], 1);
   return row ? toView(row) : null;
 }
@@ -251,7 +281,7 @@ export async function getProductBySlug(slug: string) {
 export async function getRelatedProducts(productId: string, category: string, gender: Gender, count = 4) {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   const sameCategory = inArray(
     products.categoryId,
     db.select({ id: categories.id }).from(categories).where(eq(categories.slug, category)),
@@ -268,7 +298,7 @@ export async function getRelatedProducts(productId: string, category: string, ge
 export async function getShowcase() {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   const live = eq(products.isActive, true);
   const [fresh, best] = await Promise.all([
     loadProducts(and(live, eq(products.isNew, true)), [desc(products.createdAt)], 8),
@@ -281,7 +311,7 @@ export async function getShowcase() {
 export async function getProductsByIds(ids: string[]) {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   if (!ids.length) return [];
   const rows = await loadProducts(and(eq(products.isActive, true), inArray(products.id, ids)));
   const byId = new Map(rows.map((r) => [r.id, toView(r)]));
@@ -292,7 +322,7 @@ export async function getProductsByIds(ids: string[]) {
 export async function quickSearch(q: string) {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   if (!q.trim()) return [];
   const where = listingWhere({
     q,
@@ -317,7 +347,7 @@ export async function quickSearch(q: string) {
 export async function getProductSlugs() {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   return db
     .select({ slug: products.slug, updatedAt: products.updatedAt })
     .from(products)

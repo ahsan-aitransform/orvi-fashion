@@ -65,7 +65,10 @@ export function OrderManage({ order, emailConfigured }: Props) {
 
   function submitStatus() {
     if (!status) return;
-    if (status === "cancelled" && !confirm(`Cancel order ${order.orderNumber}? Any reserved stock goes back on sale.`))
+    if (
+      status === "cancelled" &&
+      !confirm(`Cancel order ${order.orderNumber}? Pairs held in E-Footwear go back on sale.`)
+    )
       return;
     start(async () => {
       const r = await updateOrderStatus({
@@ -110,7 +113,12 @@ export function OrderManage({ order, emailConfigured }: Props) {
               </Select>
               {order.status === "pending" && status && status !== "cancelled" && (
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  The items are taken out of stock when you confirm.
+                  Confirming holds the pairs in E-Footwear (main store first, else the store that has them).
+                </p>
+              )}
+              {status === "delivered" && (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Delivered posts the sale in E-Footwear, one invoice per store.
                 </p>
               )}
             </div>

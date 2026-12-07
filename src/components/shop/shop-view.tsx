@@ -63,7 +63,7 @@ export function ShopView({ filters, facets, result }: ShopViewProps) {
       : []),
     ...(filters.q ? [{ label: `“${filters.q}”`, clear: () => update({ q: null }) }] : []),
     ...filters.sizes.map((s) => ({
-      label: `EU ${s}`,
+      label: `Size ${s}`,
       clear: () => update({ size: filters.sizes.filter((x) => x !== s).join(",") || null }),
     })),
     ...filters.colors.map((c) => ({

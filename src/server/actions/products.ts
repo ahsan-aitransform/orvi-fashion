@@ -7,6 +7,12 @@ import { db } from "@/db";
 import { categories, productImages, products } from "@/db/schema";
 import { productSchema } from "@/lib/validation/product";
 import { action, ActionError } from "@/server/safe-action";
+import { POS_MANAGED_MESSAGE, PRODUCTS_MANAGED_IN_POS } from "@/lib/catalog-source";
+
+/** Product editing is switched off while E-Footwear owns the catalogue (see lib/catalog-source). */
+function assertEditable() {
+  if (PRODUCTS_MANAGED_IN_POS) throw new ActionError(POS_MANAGED_MESSAGE);
+}
 import { writeProduct } from "@/server/products";
 import { deleteMedia, storeImage } from "@/server/media";
 import {
@@ -25,6 +31,7 @@ function invalidate(...slugs: (string | null | undefined)[]) {
 }
 
 export const saveProduct = action({ access: "staff", schema: productSchema }, async (input, { user }) => {
+  assertEditable();
   const saved = await db.transaction((tx) =>
     writeProduct(tx, input, { userId: user!.id, variants: "replace", note: "Product editor" }),
   );
@@ -39,6 +46,7 @@ const ids = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
  * snapshot (name, size, price), so order history is unaffected.
  */
 export const deleteProducts = action({ access: "staff", schema: ids }, async ({ ids }) => {
+  assertEditable();
   const gone = await db.transaction(async (tx) => {
     const imgs = await tx
       .select({ url: productImages.url })
@@ -58,6 +66,7 @@ export const deleteProducts = action({ access: "staff", schema: ids }, async ({ 
 export const setProductsActive = action(
   { access: "staff", schema: ids.extend({ active: z.boolean() }) },
   async ({ ids, active }) => {
+    assertEditable();
     const rows = await db
       .update(products)
       .set({ isActive: active, updatedAt: new Date() })
@@ -92,6 +101,7 @@ export const uploadProductImage = action(
     }),
   },
   async (file, { user }) => {
+    assertEditable();
     try {
       return await storeImage(Buffer.from(await file.arrayBuffer()), { filename: file.name, userId: user!.id });
     } catch (err) {
@@ -134,6 +144,7 @@ export const importProductsCsv = action(
     }),
   },
   async ({ file, commit }, { user }): Promise<ImportResult> => {
+    assertEditable();
     const text = await file.text();
     const { groups, issues } = parseProductCsv(text);
     if (groups.reduce((n, g) => n + g.variants.length, 0) > MAX_CSV_ROWS) {

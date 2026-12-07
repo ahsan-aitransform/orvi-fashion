@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { Product } from "@/types/product";
 import { Button } from "@/components/ui/button";
 import { ProductGallery } from "./product-gallery";
-import { ProductBadges, Price } from "./product-card";
+import { ProductBadges, Price, StorePills } from "./product-card";
 import { QuantityStepper } from "./cart-line";
 import { SizeGuideDialog } from "./size-guide-dialog";
 import { WishlistButton } from "./wishlist-button";
@@ -35,6 +35,9 @@ export function ProductDetail({ product }: { product: Product }) {
   const stock = selected?.stock ?? 0;
   const maxQty = Math.max(1, Math.min(10, stock || 10));
   const soldOutEverywhere = product.variants.every((v) => v.stock <= 0);
+  // Sizes can be priced differently in E-Footwear: show the chosen size's price.
+  const unitPrice = selected?.price ?? product.price;
+  const availableAt = selected ? selected.stores.map((st) => st.name) : product.stores;
 
   function addToBag(buyNow = false) {
     if (size === null || !selected || selected.stock <= 0) {
@@ -48,7 +51,7 @@ export function ProductDetail({ product }: { product: Product }) {
       slug: product.slug,
       name: product.name,
       image: product.images[0],
-      price: product.price,
+      price: selected.price,
       size,
       color,
       quantity: Math.min(qty, selected.stock),
@@ -58,7 +61,7 @@ export function ProductDetail({ product }: { product: Product }) {
     } else {
       flyToCart(imageRef.current);
       toast.success("Added to your bag", {
-        description: `${product.name} · ${color} · EU ${size}`,
+        description: `${product.name} · ${color} · Size ${size}`,
         action: { label: "View bag", onClick: () => useCart.getState().setOpen(true) },
       });
     }
@@ -89,7 +92,7 @@ export function ProductDetail({ product }: { product: Product }) {
               : "No reviews yet"}
           </span>
         </div>
-        <Price product={product} className="mt-6 text-2xl" />
+        <Price product={{ ...product, price: unitPrice }} className="mt-6 text-2xl" />
         <p className="subhead mt-6 text-muted-foreground">{product.description}</p>
 
         {/* Colour */}
@@ -125,7 +128,7 @@ export function ProductDetail({ product }: { product: Product }) {
         {/* Size */}
         <fieldset className="mt-8" aria-describedby={sizeError ? `${uid}-size-error` : undefined}>
           <div className="flex items-center justify-between">
-            <legend className="eyebrow">Size (EU)</legend>
+            <legend className="eyebrow">Size</legend>
             <SizeGuideDialog isKids={product.gender === "kids" || product.category === "kids"} />
           </div>
           <div
@@ -167,6 +170,14 @@ export function ProductDetail({ product }: { product: Product }) {
                   ? "Sold out. Check back soon."
                   : ""}
           </p>
+          {availableAt.length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                {selected ? `Size ${size} available at` : "Available at"}
+              </span>
+              <StorePills stores={availableAt} max={4} />
+            </div>
+          )}
         </fieldset>
 
         {/* Quantity + actions */}
@@ -181,7 +192,7 @@ export function ProductDetail({ product }: { product: Product }) {
             onClick={() => addToBag()}
             className="h-14 flex-1 rounded-full text-sm tracking-[0.2em] uppercase shadow-soft transition-transform hover:-translate-y-0.5"
           >
-            Add to bag · {formatPrice(product.price * qty)}
+            Add to bag · {formatPrice(unitPrice * qty)}
           </Button>
           <WishlistButton
             productId={product.id}

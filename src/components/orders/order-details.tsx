@@ -110,7 +110,7 @@ export function OrderDetails({ order, className }: { order: Order; className?: s
                   <span className="font-medium">{i.name}</span>
                 )}
                 <span className="block text-muted-foreground">
-                  {i.color} · EU {i.size} · {i.quantity} × {formatPrice(i.unitPrice)}
+                  {i.color} · Size {i.size} · {i.quantity} × {formatPrice(i.unitPrice)}
                 </span>
               </span>
               <span className="font-medium tabular-nums">{formatPrice(i.lineTotal)}</span>

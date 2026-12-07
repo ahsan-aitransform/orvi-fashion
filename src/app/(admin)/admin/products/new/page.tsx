@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PRODUCTS_MANAGED_IN_POS } from "@/lib/catalog-source";
 import { AdminPageHeading } from "@/components/admin/page-heading";
 import { ProductForm } from "@/components/admin/products/product-form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,6 +10,8 @@ import { listCategoryOptions } from "@/server/queries/admin-products";
 export const metadata: Metadata = { title: "Add product" };
 
 export default function NewProductPage() {
+  // Products are added and edited in E-Footwear (the code below is kept for later).
+  if (PRODUCTS_MANAGED_IN_POS) redirect("/admin/products");
   return (
     <>
       <AdminPageHeading

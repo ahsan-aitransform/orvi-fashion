@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Boxes,
   ExternalLink,
   FolderTree,
   LayoutDashboard,
@@ -46,15 +45,14 @@ const NAV: { label: string; items: NavItem[] }[] = [
     label: "Sales",
     items: [
       { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
-      { href: "/admin/customers", label: "Customers", icon: Users, soon: true },
+      { href: "/admin/customers", label: "Customers", icon: Users },
       { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, soon: true },
     ],
   },
   {
     label: "Catalogue",
     items: [
-      { href: "/admin/products", label: "Products", icon: Package },
-      { href: "/admin/inventory", label: "Inventory", icon: Boxes, soon: true },
+      { href: "/admin/products", label: "Products & stock", icon: Package },
       { href: "/admin/categories", label: "Categories", icon: FolderTree, soon: true },
       { href: "/admin/reviews", label: "Reviews", icon: MessageSquareText, soon: true },
     ],

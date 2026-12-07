@@ -31,7 +31,7 @@ export function orderConfirmationEmail(d: ConfirmationData) {
   const rows = d.items
     .map(
       (i) => `<tr>
-        <td style="padding:10px 0;border-bottom:1px solid #eadfcd">${esc(i.name)}<br><span style="color:#6b6b6b;font-size:13px">${esc(i.color)} · EU ${esc(i.size)} · Qty ${i.quantity}</span></td>
+        <td style="padding:10px 0;border-bottom:1px solid #eadfcd">${esc(i.name)}<br><span style="color:#6b6b6b;font-size:13px">${esc(i.color)} · Size ${esc(i.size)} · Qty ${i.quantity}</span></td>
         <td style="padding:10px 0;border-bottom:1px solid #eadfcd;text-align:right;white-space:nowrap">${formatPrice(i.lineTotal)}</td>
       </tr>`,
     )
@@ -66,7 +66,7 @@ export function orderConfirmationEmail(d: ConfirmationData) {
     `Thank you for your order, ${d.name}.`,
     `Order ${d.orderNumber}`,
     "",
-    ...d.items.map((i) => `${i.quantity} × ${i.name} (${i.color}, EU ${i.size}): ${formatPrice(i.lineTotal)}`),
+    ...d.items.map((i) => `${i.quantity} × ${i.name} (${i.color}, size ${i.size}): ${formatPrice(i.lineTotal)}`),
     "",
     `Subtotal: ${formatPrice(d.subtotal)}`,
     ...(d.discount > 0 ? [`Discount: −${formatPrice(d.discount)}`] : []),

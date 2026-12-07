@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
+import { outer } from "@/db/outer";
 import { orderItems, orders, orderStatusHistory } from "@/db/schema";
 import { assertRole } from "@/lib/auth/session";
 import { normalizePkPhone } from "@/lib/phone";
@@ -30,7 +31,7 @@ export function parseAdminOrderQuery(sp: Record<string, string | string[] | unde
   };
 }
 
-const itemCount = sql<number>`(select coalesce(sum(${orderItems.quantity}), 0) from ${orderItems} where ${orderItems.orderId} = ${orders.id})::int`;
+const itemCount = sql<number>`(select coalesce(sum(${orderItems.quantity}), 0) from ${orderItems} where ${orderItems.orderId} = ${outer(orders.id)})::int`;
 
 /** Orders list: search by order number, name, phone or city; filter by status; newest first. */
 export async function listAdminOrders(q: AdminOrderQuery) {

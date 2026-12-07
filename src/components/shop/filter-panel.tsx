@@ -58,7 +58,7 @@ export function FilterPanel({ filters, facets, update, idPrefix }: FilterPanelPr
       </AccordionItem>
 
       <AccordionItem value="size">
-        <AccordionTrigger className="eyebrow hover:no-underline">Size (EU)</AccordionTrigger>
+        <AccordionTrigger className="eyebrow hover:no-underline">Size</AccordionTrigger>
         <AccordionContent>
           <div className="grid grid-cols-5 gap-2">
             {allSizes.map((s) => {

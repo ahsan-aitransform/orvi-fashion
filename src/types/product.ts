@@ -10,11 +10,22 @@ export interface ProductColor {
   hex: string;
 }
 
+export interface StoreStock {
+  /** E-Footwear store name, e.g. "Lahore Store". */
+  name: string;
+  stock: number;
+}
+
 export interface ProductVariantView {
   id: string;
   size: string;
   color: string;
+  /** Pairs one order can get (the best single store). */
   stock: number;
+  /** Paisa: this size's price. */
+  price: number;
+  /** Stores that have this size, main store first. */
+  stores: StoreStock[];
 }
 
 export interface Product {
@@ -30,7 +41,7 @@ export interface Product {
   /** Paisa. Original price when the item is on sale. */
   compareAtPrice?: number;
   colors: ProductColor[];
-  /** Sizes in display order (EU), e.g. ["40", "41"]. */
+  /** Sizes in display order, e.g. ["40", "41"]. */
   sizes: string[];
   /** Average approved-review rating, 0–5 (0 when there are no reviews). */
   rating: number;
@@ -42,6 +53,8 @@ export interface Product {
   images: string[];
   /** Active variants with current stock. */
   variants: ProductVariantView[];
+  /** Stores that have any size of it in stock, main store first. */
+  stores: string[];
 }
 
 export interface CartItem {

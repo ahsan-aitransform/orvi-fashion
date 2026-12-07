@@ -98,7 +98,7 @@ export function CartLine({
               {item.name}
             </Link>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {item.color} · EU {item.size}
+              {item.color} · Size {item.size}
             </p>
             {priced?.problem && (
               <p role="status" className="mt-1.5 text-xs font-medium text-sale">

@@ -11,6 +11,9 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { PAYMENT_LABEL, PAYMENT_STATUS_LABEL, STATUS_LABEL } from "@/lib/orders";
 import { formatPkPhone, whatsappLink } from "@/lib/phone";
 import { getAdminOrder } from "@/server/queries/admin-orders";
+import { getCustomerHistory } from "@/server/queries/admin-customers";
+import { RiskNote, TagPills } from "@/components/admin/customers/customer-badges";
+import { customerRisk } from "@/lib/customers";
 import { emailConfigured } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Order" };
@@ -38,6 +41,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[orderNumber
   const { orderNumber } = await params;
   const o = await getAdminOrder(decodeURIComponent(orderNumber));
   if (!o) notFound();
+  const history = await getCustomerHistory(o.customerId);
+  const risk = history ? customerRisk(history) : null;
   const waText = `Assalam o Alaikum ${o.shippingName.split(" ")[0]}, this is Orvi Fashion about your order ${o.orderNumber}.`;
 
   return (
@@ -48,6 +53,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[orderNumber
           <StatusBadge status={o.status} />
           <span className="text-sm text-muted-foreground">Placed {formatDateTime(o.createdAt)}</span>
         </div>
+        {!["delivered", "cancelled", "returned"].includes(o.status) && <RiskNote risk={risk} />}
 
         <section className={card}>
           <h2 className={title}>Items</h2>
@@ -70,9 +76,21 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[orderNumber
                     <span className="font-medium">{i.name}</span>
                   )}
                   <span className="block text-muted-foreground">
-                    {i.color} · EU {i.size}
+                    {i.color} · Size {i.size}
                     {i.sku ? ` · ${i.sku}` : ""}
                   </span>
+                  {i.storeName && (o.stockDeducted || o.posPostedAt) && (
+                    <span className="mt-1 flex flex-wrap gap-1.5 text-xs">
+                      <span className="rounded-full border px-2 py-0.5 text-muted-foreground">
+                        {o.posPostedAt ? "Sold from" : "Held at"} {i.storeName}
+                      </span>
+                      {i.posInvoiceNo && (
+                        <span className="rounded-full bg-gold/15 px-2 py-0.5 text-gold-text">
+                          E-Footwear invoice #{i.posInvoiceNo}
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </span>
                 <span className="text-muted-foreground tabular-nums">
                   {i.quantity} × {formatPrice(i.unitPrice)}
@@ -173,10 +191,23 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[orderNumber
             </a>
           </div>
           {o.customer && (
-            <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">
-              {o.customer.orderCount} {o.customer.orderCount === 1 ? "order" : "orders"} from this number ·{" "}
-              {formatPrice(o.customer.totalSpent)} delivered
-            </p>
+            <div className="mt-4 border-t pt-4 text-xs text-muted-foreground">
+              <p>
+                {o.customer.orderCount} {o.customer.orderCount === 1 ? "order" : "orders"} from this number
+                {history
+                  ? ` (${history.delivered} delivered, ${history.cancelled + history.returned} cancelled/returned)`
+                  : ""}
+                {" · "}
+                {formatPrice(o.customer.totalSpent)} delivered
+              </p>
+              {history && <TagPills tags={history.tags} className="mt-2" />}
+              <Link
+                href={`/admin/customers/${o.customer.id}`}
+                className="mt-2 inline-block font-medium text-foreground hover:text-gold-text"
+              >
+                Customer profile, notes and tags →
+              </Link>
+            </div>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
             Payment: {PAYMENT_LABEL[o.paymentMethod]} · {PAYMENT_STATUS_LABEL[o.paymentStatus]}

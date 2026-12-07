@@ -18,49 +18,74 @@ npm run placeholders   # regenerate placeholder product art from src/db/seed-dat
 
 Set `NEXT_PUBLIC_SITE_URL` in production. It is used for canonical URLs, Open Graph, `sitemap.xml` and JSON-LD.
 
-## Database (Neon Postgres + Drizzle)
+## Database (E-Footwear POS + Drizzle)
 
-### 1. Create the Neon database
+The website shares the **E-Footwear** POS database (PostgreSQL, database `E-Footwear`). Products, sizes, prices,
+stock, categories and photos are managed in E-Footwear; the website reads them and keeps its own data (accounts,
+orders, customers, carts, coupons…) in its own `web` schema. Nothing in E-Footwear's schemas is changed by the
+website.
 
-1. Sign in at [console.neon.tech](https://console.neon.tech) and create a project (pick the region closest to your
-   Vercel region, e.g. `us-east-1`).
-2. Open **Connect**. Copy the **pooled** connection string (host contains `-pooler`) and the **direct** one (toggle
-   "Connection pooling" off).
+| Data                                              | Where                                       | Website access                   |
+| ------------------------------------------------- | ------------------------------------------- | -------------------------------- |
+| Products, sizes, prices, categories, photos       | E-Footwear (`catalog.*`, `master.*`)        | read, through views in `web`     |
+| Stock (all active stores)                         | E-Footwear (`inv.stock_balances`)           | read, through `web.variant_store_stock` / `web.product_variants` |
+| Holds and sales for online orders                 | E-Footwear (`integ.stock_reservations`, sales invoices) | only through `web.reserve_order` / `release_order` / `post_order_sale` |
+| Website accounts, orders, customers, carts, coupons | `web.*` tables (Drizzle migrations)        | read/write                       |
 
-### 2. Set environment variables
+**Security.** E-Footwear holds several companies. The website belongs to one (`POS_COMPANY_ID`) and sells the stock
+of all its active stores; `POS_STORE_CODE` (default `MAIN`) is the main store, used first when holding stock. `npm run pos:setup` writes both into the database functions
+`web.company_id()` / `web.store_id()`, and every catalogue view is filtered by them. The website connects as its own
+login `orvi_web`, which has **no rights on any E-Footwear schema**: only `SELECT` on the views and read/write on the
+`web` tables. Even a compromised website cannot read or change another company's data. Another company's website is
+the same code deployed with its own `POS_COMPANY_ID`; every `web` table has a `company_id` for a shared setup later.
+
+**Online stock** = per store, on-hand minus pairs held for online orders. A size can be ordered up to the
+quantity a single store has (each order line ships from one store); the shop shows store pills ("Main Store",
+"Lahore Store") for where a product, or the chosen size, is in stock. **Price** = each size's E-Footwear sale price (the product shows the cheapest).
+**Best seller** = the 8 products with the most units sold in E-Footwear; **New** = added in the last 30 days.
+Catalogue pages are cached for about a minute, so E-Footwear changes appear within a minute.
+
+### 1. Environment
 
 ```bash
 cp .env.example .env.local
 ```
 
-Fill in `.env.local`. Every key is described in [.env.example](.env.example).
+| Key                                                              | What it is                                                                       |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                   | The website's login: `postgresql://orvi_web:<WEB_DB_PASSWORD>@host:5432/E-Footwear` |
+| `WEB_DB_PASSWORD`                                                | Password `pos:setup` sets for `orvi_web` (random, 16+ characters)                |
+| `POS_ADMIN_DATABASE_URL`                                         | Owner login (postgres), only for `pos:setup` and `db:migrate`                    |
+| `POS_COMPANY_ID`                                                 | `platform.companies.id` of the company this website sells for                    |
+| `POS_STORE_CODE`                                                 | Main store, filled from first (`MAIN`)                                           |
+| `POS_ONLINE_PAYMENT_ACCOUNT`                                     | E-Footwear account code that receives online COD money (default `1020`, Bank)    |
+| `POS_FILE_ROOT`                                                  | E-Footwear's storage folder (photos are files there), read-only                  |
+| `BETTER_AUTH_SECRET`                                             | Random 32+ byte secret: `openssl rand -base64 32`                                |
+| `BETTER_AUTH_URL`                                                | The site's origin (`http://localhost:3000` locally, your domain in production)   |
+| `SEED_ADMIN_*`                                                   | Email, password and name of the first admin, created by the seed                 |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | SMTP mailbox for Nodemailer (e.g. Gmail + App Password)                          |
 
-| Key                                                              | What it is                                                                     |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                   | Pooled Neon URL, used by the app                                               |
-| `DATABASE_URL_UNPOOLED`                                          | Direct Neon URL, used for migrations and the seed                              |
-| `BETTER_AUTH_SECRET`                                             | Random 32+ byte secret: `openssl rand -base64 32`                              |
-| `BETTER_AUTH_URL`                                                | The site's origin (`http://localhost:3000` locally, your domain in production) |
-| `SEED_ADMIN_*`                                                   | Email, password and name of the first admin, created by the seed               |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | SMTP mailbox for Nodemailer (e.g. Gmail + App Password)                        |
-
-### 3. Migrate and seed
+### 2. Set up, migrate, seed
 
 ```bash
-npm run db:migrate     # apply src/db/migrations to the database
-npm run db:seed        # admin user, store settings, 6 categories, 16 products with variants + stock, demo coupons
-npm run db:studio      # browse the data (Drizzle Studio)
+npm run pos:setup      # owner login: creates orvi_web, the web schema and the catalogue views (src/db/pos/setup.sql)
+npm run db:migrate     # owner login: the website's own tables in web (src/db/migrations)
+npm run db:seed        # website login: admin user, store settings, demo coupons
 ```
 
-After changing `src/db/schema.ts`:
+Re-run `npm run pos:setup` after changing `src/db/pos/setup.sql`, after E-Footwear migrations that change the
+catalogue tables, or to point the website at another company or store. After changing `src/db/tables.ts`:
 
 ```bash
-npm run db:generate -- --name short_description   # writes a new SQL migration; review it, then
+npm run db:generate -- --name short_description   # writes a new SQL migration (web schema only); review it, then
 npm run db:migrate
 ```
 
-The seed is idempotent: run it again at any time. It updates products and categories by slug and never overwrites
-variant stock or an existing admin's password.
+`src/db/catalog.ts` declares the views for queries only; drizzle-kit never creates or changes them. The old Neon
+migrations are kept in `src/db/migrations-neon/` for reference.
+
+**On the server (VM):** after setup, remove `POS_ADMIN_DATABASE_URL` from the website's environment, use a strong
+`postgres` password, and make sure PostgreSQL's port is not reachable from the internet.
 
 **Before launch:** deactivate the demo coupons `ORVI10` and `WELCOME15`, and replace the placeholder phone, WhatsApp,
 email and hours in Admin → Settings.
@@ -69,8 +94,7 @@ email and hours in Admin → Settings.
 
 - **Money is stored in paisa** (integers): Rs 4,999 is `499900`. Format only at the edge with `formatPrice`.
 - Order numbers come from the `order_number_seq` sequence: `ORV-10001`, `ORV-10002`, and so on.
-- `orders.stock_deducted` records whether an order's quantities are currently taken out of stock. Stock is deducted on
-  confirm and restored on cancel or return, inside one transaction, and every move is written to `inventory_logs`.
+- Stock is E-Footwear's: confirming an order holds the pairs there, cancelling releases them, delivery posts the sale.
 - Customers (CRM) are keyed by normalised phone (`+92XXXXXXXXXX`), so guest orders from the same number group together.
 
 ## Auth and roles (Better Auth)
@@ -111,7 +135,7 @@ npx shadcn@latest add button card sheet dialog tabs badge input select carousel 
   navigation-menu label textarea checkbox slider radio-group separator skeleton tooltip
 npm i motion zustand react-hook-form zod @hookform/resolvers
 npm i -D prettier prettier-plugin-tailwindcss
-npm i drizzle-orm @neondatabase/serverless better-auth server-only
+npm i drizzle-orm pg better-auth server-only
 npm i -D drizzle-kit tsx
 npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
 ```
@@ -156,8 +180,14 @@ npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
   the full history (who changed what, and when), and internal notes.
 - **Status changes** (`updateOrderStatus` in `src/server/actions/orders.ts`, one transaction with the order row
   locked):
-  - Confirming, or any later step, takes the items out of stock; this fails with a clear message if stock is short.
-  - Cancel and return put the stock back. Every movement is logged in `inventory_logs`.
+  - Confirming (or any later step) **holds** the pairs in E-Footwear (`integ.stock_reservations`): each line from
+    the main store if it has enough, else the store with the most. Fails with a clear message if no single store has
+    enough. The order page shows "Held at <store>" per item.
+  - Cancel / return before delivery **releases** the hold.
+  - **Delivered posts the sale in E-Footwear** (`sales.post_sale_invoice`, one invoice per store, as user
+    `online-store`, paid into `POS_ONLINE_PAYMENT_ACCOUNT`, description "Online order ORV-…"). This moves the stock,
+    ledger and accounts there; the invoice numbers show on the order page. Posting is idempotent.
+  - Returns after delivery must be recorded in E-Footwear (the website only notes it in the history).
   - **Mark as dispatched** (shipped) needs a courier and tracking number, and emails the customer both.
   - Cancelling can email the customer too.
   - Delivered marks the COD payment as paid and adds the order to the customer's lifetime spend.
@@ -165,7 +195,32 @@ npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
 - Tracking can be corrected after dispatch, and the email sent again.
 - Emails need the SMTP settings. Until they are set, the admin is told that no email was sent.
 
+## Customers (`/admin/customers`)
+
+One customer per phone number (guest orders from the same number group together).
+
+- **List:** search by name, phone, email, city or tag. Tabs: All, Repeat (2+ orders), Watch (COD risk), Have an
+  account. Sort by last order, most spent, most orders or name.
+- **Customer page:** stats (orders, delivered, cancelled/returned, delivered value, average order), every order,
+  addresses (saved ones for account holders, else the ones used on orders), Call / WhatsApp / Email.
+- **Tags:** VIP, Repeat, Wholesale, Fake orders, Blocked, or any short tag of your own (max 8).
+- **Notes:** a dated list showing who wrote each note. The author or an admin can delete a note.
+- **COD risk** (`customerRisk` in `src/lib/customers.ts`), shown on the customer page and at the top of their open
+  orders:
+  - **red:** tagged "Fake orders" or "Blocked", 2+ returned (refused) orders, or more failed than delivered orders;
+  - **amber:** 1 returned or 2+ cancelled.
+  Nothing is blocked automatically; staff call before dispatch.
+
 ## Products admin (`/admin/products`)
+
+> **Products are managed in E-Footwear** (`PRODUCTS_MANAGED_IN_POS` in `src/lib/catalog-source.ts`). The list shows
+> E-Footwear's products with their article code, stock (all stores) and price, and searches by name, brand, article
+> code or barcode. Adding, editing, hiding, deleting, photo upload and CSV import are switched off (the pages redirect
+> to the list and the actions refuse); the code below is kept in case the website manages its own catalogue again.
+>
+> **Stock** (`/admin/products/<id>`, open a product from the list): read-only, per size and per store. It shows what
+> can be sold online, what is on the shelf and what is held, which open orders hold pairs, and Low / Sold out per size.
+> The list's "Low stock" and "Out of stock" filters use the total across all stores. Stock is changed only in E-Footwear.
 
 - **List:** server-side search (name, brand, SKU), category and status filters (live, hidden, low stock, out of
   stock), sorting and pagination (TanStack Table; the state lives in the URL). You can show, hide or delete products
@@ -205,7 +260,7 @@ src/
     layout.tsx             root: fonts, metadata, providers, toaster
     not-found.tsx, sitemap.ts, robots.ts, icon.svg, globals.css (theme)
   proxy.ts                 first auth check for /admin and /account
-  db/                      schema.ts, index.ts (Neon client), seed.ts, seed-data.ts, migrations/
+  db/                      tables.ts (web tables), catalog.ts (E-Footwear views), schema.ts, index.ts (pg client), pos/setup.sql, seed.ts, migrations/
   server/
     actions/               Server Actions (all wrapped in action(): role check + Zod)
     queries/               server-only reads (catalog, orders, addresses, staff, dashboard)
