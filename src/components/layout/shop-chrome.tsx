@@ -16,7 +16,7 @@ export async function ShopChrome({ children }: { children: ReactNode }) {
       <main id="main" className="flex-1">
         {children}
       </main>
-      <Footer />
+      <Footer settings={settings} />
       <CartSheet />
       <AccountSync />
       <Suspense>

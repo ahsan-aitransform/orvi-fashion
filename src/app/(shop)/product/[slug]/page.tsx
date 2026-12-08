@@ -8,6 +8,7 @@ import { ProductDetail } from "@/components/product/product-detail";
 import { ProductCard } from "@/components/product/product-card";
 import { SectionHeading } from "@/components/sections/section-heading";
 import { ProductPageSkeleton } from "@/components/product/product-skeleton";
+import { ProductReviews } from "@/components/product/product-reviews";
 import { getProductBySlug, getProductSlugs, getPublicSettings, getRelatedProducts } from "@/server/queries/catalog";
 import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
@@ -143,6 +144,8 @@ async function ProductContent({ params }: { params: PageProps<"/product/[slug]">
             </AccordionItem>
           </Accordion>
         </div>
+
+        <ProductReviews product={product} />
       </div>
 
       {related.length > 0 && (

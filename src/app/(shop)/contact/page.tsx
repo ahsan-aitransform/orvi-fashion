@@ -5,6 +5,8 @@ import { ContactForm } from "@/components/shop/contact-form";
 import { Reveal } from "@/components/effects/reveal";
 import { LeafMark } from "@/components/brand/logo";
 import { site } from "@/lib/site";
+import { contactDetails } from "@/lib/contact";
+import { getPublicSettings } from "@/server/queries/catalog";
 
 export const metadata: Metadata = {
   title: "Visit & Contact",
@@ -12,12 +14,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const contact = contactDetails(await getPublicSettings());
   const details = [
-    { icon: MapPin, label: "Address", value: `${site.address.street}, ${site.address.city}, Pakistan` },
-    { icon: Clock, label: "Hours", value: site.hours },
-    { icon: Phone, label: "Phone", value: site.phone, href: `tel:${site.phone.replace(/\s/g, "")}` },
-    { icon: Mail, label: "Email", value: site.email, href: `mailto:${site.email}` },
+    { icon: MapPin, label: "Address", value: contact.address },
+    { icon: Clock, label: "Hours", value: contact.hours },
+    { icon: Phone, label: "Phone", value: contact.phone, href: contact.phoneHref },
+    { icon: Mail, label: "Email", value: contact.email, href: `mailto:${contact.email}` },
   ];
   return (
     <>

@@ -195,6 +195,50 @@ npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
 - Tracking can be corrected after dispatch, and the email sent again.
 - Emails need the SMTP settings. Until they are set, the admin is told that no email was sent.
 
+## Dashboard (`/admin`)
+
+Last 7 / 30 / 90 days:
+- **Needs attention:** orders to confirm, orders to dispatch, reviews to check.
+- **Totals:**
+  - sales = delivered orders (money collected);
+  - orders placed, and the share cancelled or returned;
+  - average order;
+  - COD to collect (parcels with couriers now).
+- **Orders placed per day:** a chart with hover values, plus a "Show as table" view.
+- **Other panels:** orders by status, best sellers online, low-stock sizes (all stores), latest orders.
+
+## Coupons (`/admin/coupons`)
+
+- Percent (with an optional cap) or fixed rupees off.
+- Optional minimum order, start/end dates (Pakistan days) and total uses.
+- The list shows status (Live, Scheduled, Expired, Used up, Off), uses and the discount given.
+- A used coupon can't be deleted; switch it off instead, so order history keeps its code.
+- The seed's demo coupons (ORVI10, WELCOME15) should be switched off before launch.
+
+## Reviews
+
+- Anyone can review a product on its page (most orders are guest COD orders). A signed-in customer gets one
+  review per product.
+- Limited to 5 reviews per hour per IP.
+- A review appears only after staff publish it in `/admin/reviews`, where staff can also hide or delete it.
+- "Verified buyer" = a signed-in customer whose order with that product was delivered.
+- Product ratings and the "Top rated" sort come from published reviews.
+- The home page shows the latest 4–5 star reviews and is hidden until there are some, so no sample
+  testimonials appear.
+
+## Settings (`/admin/settings`, admins only)
+
+- Delivery fee and the free-delivery amount, used by checkout straight away.
+- Store address, phone, WhatsApp, email and opening hours, shown in the footer, on the contact page and on the
+  track page. Empty fields fall back to `src/lib/site.ts`.
+
+## CSV export
+
+- **Orders** (Orders page → Export CSV): date range and status. One row per order: customer, items, totals,
+  coupon, courier, E-Footwear invoices and stores.
+- **Customers** (Customers page → Export CSV): orders, delivered/cancelled/returned, delivered value, tags.
+- Staff only (`/api/admin/export/*`). Cells that look like formulas are made safe for Excel.
+
 ## Customers (`/admin/customers`)
 
 One customer per phone number (guest orders from the same number group together).

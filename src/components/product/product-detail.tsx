@@ -86,11 +86,11 @@ export function ProductDetail({ product }: { product: Product }) {
               />
             ))}
           </span>
-          <span className="text-muted-foreground">
+          <a href="#reviews" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
             {product.reviewCount > 0
               ? `${product.rating.toFixed(1)} · ${product.reviewCount} ${product.reviewCount === 1 ? "review" : "reviews"}`
               : "No reviews yet"}
-          </span>
+          </a>
         </div>
         <Price product={{ ...product, price: unitPrice }} className="mt-6 text-2xl" />
         <p className="subhead mt-6 text-muted-foreground">{product.description}</p>

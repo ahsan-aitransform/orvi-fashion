@@ -3,6 +3,8 @@ import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { FacebookIcon, InstagramIcon, TikTokIcon } from "@/components/brand/icons";
 import { site } from "@/lib/site";
+import { contactDetails } from "@/lib/contact";
+import type { PublicSettings } from "@/server/queries/catalog";
 
 const columns = [
   {
@@ -30,7 +32,8 @@ const columns = [
 const payments = ["Visa", "Mastercard", "JazzCash", "Easypaisa", "Cash on Delivery"];
 
 /** Midnight footer (brand sheet: "Midnight · footer, dark"). */
-export function Footer() {
+export function Footer({ settings }: { settings: PublicSettings }) {
+  const contact = contactDetails(settings);
   return (
     <footer className="bg-midnight text-ivory">
       <div className="container-page grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr] lg:py-20">
@@ -75,22 +78,22 @@ export function Footer() {
           <address className="mt-5 space-y-3 text-sm text-ivory/75 not-italic">
             <p className="flex gap-3">
               <MapPin className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
-              {site.address.street}, {site.address.city}, Pakistan
+              {contact.address}
             </p>
             <p className="flex gap-3">
               <Clock className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
-              {site.hours}
+              {contact.hours}
             </p>
             <p className="flex gap-3">
               <Phone className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
-              <a href={`tel:${site.phone.replace(/\s/g, "")}`} className="hover:text-gold">
-                {site.phone}
+              <a href={contact.phoneHref} className="hover:text-gold">
+                {contact.phone}
               </a>
             </p>
             <p className="flex gap-3">
               <Mail className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
-              <a href={`mailto:${site.email}`} className="hover:text-gold">
-                {site.email}
+              <a href={`mailto:${contact.email}`} className="hover:text-gold">
+                {contact.email}
               </a>
             </p>
           </address>

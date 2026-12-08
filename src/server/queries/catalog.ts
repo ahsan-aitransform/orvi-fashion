@@ -2,7 +2,15 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, desc, eq, exists, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, productImages, products, productVariants, storeSettings, variantStoreStock } from "@/db/schema";
+import {
+  categories,
+  productImages,
+  products,
+  productVariants,
+  reviews,
+  storeSettings,
+  variantStoreStock,
+} from "@/db/schema";
 import type { ShopFilters } from "@/lib/shop-filters";
 import type { Gender, Product, ProductColor } from "@/types/product";
 
@@ -30,12 +38,25 @@ const sizeCompare = (a: string, b: string) => {
 
 type ProductRow = Awaited<ReturnType<typeof loadProducts>>[number];
 
+/**
+ * Ratings come from the website's approved reviews (E-Footwear has none). Correlated to the relational
+ * query's "products" alias, so only for db.query.products (loadProducts) and its orderBy.
+ */
+const reviewStats = {
+  ratingX10: sql<number>`(select coalesce(round(avg(r.rating) * 10), 0)::int from ${reviews} r where r.product_id = "products"."id" and r.approved)`,
+  reviewCount: sql<number>`(select count(*)::int from ${reviews} r where r.product_id = "products"."id" and r.approved)`,
+};
+
 function loadProducts(where?: SQL, orderBy: SQL[] = [], limit?: number, offset?: number) {
   return db.query.products.findMany({
     where,
     orderBy,
     limit,
     offset,
+    extras: {
+      reviewX10: reviewStats.ratingX10.as("review_x10"),
+      reviewN: reviewStats.reviewCount.as("review_n"),
+    },
     with: {
       category: { columns: { slug: true, name: true } },
       images: { columns: { url: true }, orderBy: [asc(productImages.sortOrder)] },
@@ -81,8 +102,8 @@ function toView(p: ProductRow): Product {
     compareAtPrice: p.compareAtPrice ?? undefined,
     colors: [...colors.values()],
     sizes: [...sizes].sort(sizeCompare),
-    rating: p.ratingX10 / 10,
-    reviewCount: p.reviewCount,
+    rating: p.reviewX10 / 10,
+    reviewCount: p.reviewN,
     isNew: p.isNew,
     isBestSeller: p.featured,
     description: p.description,
@@ -250,7 +271,7 @@ const SORTS: Record<ShopFilters["sort"], SQL[]> = {
   newest: [desc(products.isNew), desc(products.createdAt), asc(products.name)],
   "price-asc": [asc(products.price), asc(products.name)],
   "price-desc": [desc(products.price), asc(products.name)],
-  rating: [desc(products.ratingX10), desc(products.reviewCount), asc(products.name)],
+  rating: [sql`${reviewStats.ratingX10} desc`, sql`${reviewStats.reviewCount} desc`, asc(products.name)],
 };
 
 export async function searchProducts(f: ListingFilters) {

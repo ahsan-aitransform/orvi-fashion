@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OrderDetails } from "@/components/orders/order-details";
 import { TrackForm } from "@/components/orders/track-form";
 import { site } from "@/lib/site";
+import { contactDetails } from "@/lib/contact";
+import { getPublicSettings } from "@/server/queries/catalog";
 import { whatsappLink, normalizePkPhone } from "@/lib/phone";
 import { STATUS_LABEL } from "@/lib/orders";
 import { getOrderForCustomer } from "@/server/queries/orders";
@@ -46,7 +48,7 @@ async function TrackContent({ searchParams }: Pick<PageProps<"/track">, "searchP
   const orderNumber = typeof sp.order === "string" ? sp.order : "";
   const token = typeof sp.t === "string" ? sp.t : null;
   const found = orderNumber && token ? await getOrderForCustomer(orderNumber, { token }) : null;
-  const wa = normalizePkPhone(site.phone);
+  const wa = normalizePkPhone(contactDetails(await getPublicSettings()).whatsapp);
 
   if (!found) {
     return (
@@ -62,7 +64,10 @@ async function TrackContent({ searchParams }: Pick<PageProps<"/track">, "searchP
         <p className="text-center text-sm text-muted-foreground">
           Can’t find your order number?{" "}
           {wa ? (
-            <a href={whatsappLink(wa, "Hi, I’d like to know the status of my order.")} className="font-medium text-foreground underline-offset-4 hover:underline">
+            <a
+              href={whatsappLink(wa, "Hi, I’d like to know the status of my order.")}
+              className="font-medium text-foreground underline-offset-4 hover:underline"
+            >
               WhatsApp us
             </a>
           ) : (

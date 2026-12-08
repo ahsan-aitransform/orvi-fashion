@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ExternalLink,
-  FolderTree,
   LayoutDashboard,
   type LucideIcon,
   MessageSquareText,
@@ -46,22 +45,21 @@ const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
       { href: "/admin/customers", label: "Customers", icon: Users },
-      { href: "/admin/coupons", label: "Coupons", icon: TicketPercent, soon: true },
+      { href: "/admin/coupons", label: "Coupons", icon: TicketPercent },
     ],
   },
   {
     label: "Catalogue",
     items: [
       { href: "/admin/products", label: "Products & stock", icon: Package },
-      { href: "/admin/categories", label: "Categories", icon: FolderTree, soon: true },
-      { href: "/admin/reviews", label: "Reviews", icon: MessageSquareText, soon: true },
+      { href: "/admin/reviews", label: "Reviews", icon: MessageSquareText },
     ],
   },
   {
     label: "Store",
     items: [
       { href: "/admin/staff", label: "Staff", icon: UserCog, adminOnly: true },
-      { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true, soon: true },
+      { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
     ],
   },
 ];
