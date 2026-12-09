@@ -10,6 +10,7 @@ import {
   Package,
   Settings,
   ShoppingCart,
+  Sparkles,
   TicketPercent,
   UserCog,
   Users,
@@ -38,7 +39,10 @@ type NavItem = { href: string; label: string; icon: LucideIcon; adminOnly?: bool
 const NAV: { label: string; items: NavItem[] }[] = [
   {
     label: "Overview",
-    items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],
+    items: [
+      { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/admin/ai", label: "Ask AI", icon: Sparkles, adminOnly: true },
+    ],
   },
   {
     label: "Sales",

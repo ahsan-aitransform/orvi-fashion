@@ -20,6 +20,7 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   pgSchema,
   primaryKey,
   smallint,
@@ -538,4 +539,30 @@ export const storeSettings = web.table(
     updatedAt: updatedAt(),
   },
   (t) => [check("store_settings_singleton", sql`${t.id} = 1`)],
+);
+
+// ─── Ask AI log ──────────────────────────────────────────────────────────────
+
+/** Every "Ask AI" question: who asked, the answer, and each tool call (with the SQL it ran). */
+export const aiQueries = web.table(
+  "ai_queries",
+  {
+    companyId: companyId(),
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    /** [{ tool, input, rows?, ms, error? }] */
+    steps: jsonb("steps")
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** ok | error | limit */
+    status: text("status").notNull(),
+    error: text("error"),
+    model: text("model"),
+    tokens: integer("tokens"),
+    ms: integer("ms"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_queries_created_at_idx").on(t.createdAt)],
 );

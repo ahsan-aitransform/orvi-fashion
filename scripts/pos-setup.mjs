@@ -9,6 +9,7 @@
  *   POS_STORE_CODE          the store whose stock is sold online (default MAIN)
  *   WEB_DB_PASSWORD         password to set for the website login `orvi_web`
  *   POS_ONLINE_PAYMENT_ACCOUNT  E-Footwear account code that receives online (COD) payments (default 1020, Bank)
+ *   AI_DB_PASSWORD          optional: password for the read-only "Ask AI" login `orvi_ai` (src/db/pos/ai.sql)
  */
 import { readFileSync } from "node:fs";
 import { loadEnvFile } from "node:process";
@@ -30,6 +31,10 @@ if (!url) throw new Error("Set POS_ADMIN_DATABASE_URL (the postgres owner connec
 if (!company || !UUID.test(company)) throw new Error("Set POS_COMPANY_ID to the E-Footwear company's id");
 if (!password || password.length < 16 || /['\\]/.test(password)) {
   throw new Error("Set WEB_DB_PASSWORD (16+ characters, no quotes or backslashes)");
+}
+const aiPassword = process.env.AI_DB_PASSWORD;
+if (aiPassword && (aiPassword.length < 16 || /['\\]/.test(aiPassword))) {
+  throw new Error("AI_DB_PASSWORD must be 16+ characters, no quotes or backslashes");
 }
 
 const client = new pg.Client({ connectionString: url });
@@ -56,10 +61,24 @@ try {
   if (!accounts.length) throw new Error(`Company has no active account with code ${paymentAccount}`);
 
   await client.query("begin");
+  // The AI views depend on the web views that setup.sql rebuilds: drop them first (recreated below).
+  await client.query("drop schema if exists ai cascade");
   await client.query(sql);
+  if (aiPassword) {
+    const aiSql = readFileSync(new URL("../src/db/pos/ai.sql", import.meta.url), "utf8").replaceAll(
+      "{{AI_DB_PASSWORD}}",
+      aiPassword,
+    );
+    await client.query(aiSql);
+  }
   await client.query("commit");
   console.log(`✓ web schema, views and login orvi_web ready for "${companies[0].name}"`);
-  console.log(`  main store: ${stores[0].name} (${storeCode}) · online payments go to: ${paymentAccount} ${accounts[0].name}`);
+  console.log(
+    aiPassword ? "✓ Ask AI: read-only login orvi_ai and schema ai ready" : "· Ask AI skipped (AI_DB_PASSWORD not set)",
+  );
+  console.log(
+    `  main store: ${stores[0].name} (${storeCode}) · online payments go to: ${paymentAccount} ${accounts[0].name}`,
+  );
 } catch (err) {
   await client.query("rollback").catch(() => {});
   throw err;

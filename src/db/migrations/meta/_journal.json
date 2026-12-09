@@ -15,6 +15,13 @@
       "when": 1796659879076,
       "tag": "0001_order_store_and_pos_sale",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796811655546,
+      "tag": "0002_ai_queries",
+      "breakpoints": true
     }
   ]
 }

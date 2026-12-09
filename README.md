@@ -195,6 +195,31 @@ npx shadcn@latest add sidebar dropdown-menu avatar table breadcrumb
 - Tracking can be corrected after dispatch, and the email sent again.
 - Emails need the SMTP settings. Until they are set, the admin is told that no email was sent.
 
+## Ask AI (`/admin/ai`, admins only)
+
+Staff ask questions in plain words ("best sellers this month", "compare these two products", "low stock by store"). The model reads the data itself and answers; nothing is hardcoded per question.
+
+How it works (`src/server/ai/`):
+
+1. The question goes to the model (Groq by default; any OpenAI-compatible API) with three tools:
+   - `list_tables`: the tables it may use and the business rules (read live from the database)
+   - `describe_table`: columns, meanings, links to other tables, 3 sample rows
+   - `run_sql`: one read-only `SELECT`; database errors go back so the model can fix its query
+2. Our server runs every tool; the model never connects to the database.
+3. The answer streams in, with "How I got this" (each query and its first rows) underneath.
+
+Safety:
+
+- Its own login `orvi_ai` (`src/db/pos/ai.sql`): read-only, 5 s per query, can only read the views in schema `ai`. No access to `web.*`, users, passwords, sessions or any E-Footwear schema.
+- The `ai` views leave out phones, emails, addresses and staff notes. Money is in rupees, times in Pakistan time.
+- `sql-guard.ts`: one SELECT only, system tables and settings functions blocked, wrapped with a 500-row limit. The model sees at most 50 rows.
+- `mask.ts`: phone numbers, emails and CNICs are masked in everything sent to the AI and in answers.
+- Admins only, 30 questions per hour each, every question logged in `web.ai_queries` (who, SQL, row counts, answer).
+
+Table descriptions and rules are `COMMENT`s in `src/db/pos/ai.sql`: when a website table changes, update the view and its comments there and run `npm run pos:setup`.
+
+Setup: set `AI_DB_PASSWORD`, `AI_DATABASE_URL`, `AI_API_KEY` (and optionally `AI_BASE_URL`, `AI_MODEL`) in `.env.local`, run `npm run pos:setup`, restart. Data sent to the AI provider: product names, sales figures and customer names (no contact details).
+
 ## Dashboard (`/admin`)
 
 Last 7 / 30 / 90 days:
